@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Route } from '../types';
 import type { TrainPositionsSnapshot } from '../../shared/train-positions';
-import type { StationDepartureBoardDisplay } from '../../shared/departure-board';
+import type { CurrentDepartureBoard } from '../../shared/departure-board';
 import { resolveLiveDepartures, type DepartureBoardDisplay } from '../lib/live-departures';
 import {
   APPROACH_END_LEAD_MS,
@@ -20,7 +20,7 @@ export function useLiveDepartures(
   positions: TrainPositionsSnapshot | null | undefined,
   now: Date,
   useEstimates = true,
-  serverDisplay?: StationDepartureBoardDisplay,
+  serverBoard?: CurrentDepartureBoard,
 ) {
   const [policy] = useState(readDeparturePolicy);
   const [diagnostics] = useState(departureDiagnosticsEnabled);
@@ -30,7 +30,7 @@ export function useLiveDepartures(
     route: Route;
     at: number;
     positions: typeof positions;
-    serverDisplay: typeof serverDisplay;
+    serverBoard: typeof serverBoard;
     hybrid?: ReturnType<typeof resolveHybridDepartures>;
     baselineHybrid?: ReturnType<typeof resolveHybridDepartures>;
     legacy?: ReturnType<typeof resolveLiveDepartures>;
@@ -39,7 +39,7 @@ export function useLiveDepartures(
     route,
     at: now.getTime(),
     positions,
-    serverDisplay,
+    serverBoard,
     hybrid:
       policy === 'hybrid' || diagnostics
         ? rememberServerDepartures(
@@ -51,8 +51,10 @@ export function useLiveDepartures(
               useEstimates,
               approachEndLeadMs,
             ),
-            serverDisplay,
+            serverBoard?.display,
             now.getTime(),
+            previous?.serverBoard?.display,
+            serverBoard?.firstSince,
           )
         : undefined,
     baselineHybrid:
@@ -76,8 +78,9 @@ export function useLiveDepartures(
     stored.route !== route ||
     stored.at !== now.getTime() ||
     stored.positions !== positions ||
-    stored.serverDisplay !== serverDisplay;
-  const frame = changed ? calculate(stored) : stored;
+    stored.serverBoard !== serverBoard;
+  const clockReanchored = serverBoard && !stored.serverBoard && now.getTime() < stored.at;
+  const frame = changed ? calculate(clockReanchored ? undefined : stored) : stored;
   if (changed) setStored(frame);
   const lastDiagnostic = useRef('');
   useEffect(() => {

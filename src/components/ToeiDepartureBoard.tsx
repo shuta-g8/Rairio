@@ -13,7 +13,7 @@ import {
 import { RailMark } from './RailMark';
 import { OperationBadge, StatusBadge } from './operations/OperationBadge';
 import { ToeiBoardCenter } from './ToeiBoardCenter';
-import type { DepartureBoardDisplay } from '../lib/live-departures';
+import type { StationDepartureBoardDisplay } from '../../shared/departure-board';
 import {
   TOEI_FLIP_HALF_MS,
   toeiBoardRowIdentity,
@@ -48,15 +48,21 @@ export function ToeiDepartureBoard({
   onOpen: () => void;
   operation?: LineOperation;
   previous: boolean;
-  display: DepartureBoardDisplay;
+  display: StationDepartureBoardDisplay;
   source: DepartureDisplaySource;
   specialPositions?: TrainPositionsSnapshot | null;
 }) {
-  const { board, presentation, position, livePhase } = display;
+  const { board, presentation, position, livePhase, firstObservation } = display;
   const departures = board.kind === 'active' ? board.departures : [];
   const scheduledFirst = departures[0];
   const specials = useToeiSpecialCalls(route, specialPositions, now);
-  const ordinaryPosition = useToeiFirstPosition(route, scheduledFirst, specialPositions, now);
+  const ordinaryPosition = useToeiFirstPosition(
+    route,
+    scheduledFirst,
+    specialPositions,
+    now,
+    firstObservation,
+  );
   const rows: ToeiBoardRow[] = [...departures];
   // Keep a stopping train already entering or at the platform in the first row.
   const locked = ordinaryPosition.occupyingFirst ? 1 : 0;
@@ -98,7 +104,7 @@ export function ToeiDepartureBoard({
   const possibleDelay =
     !!shownTrain && now.getTime() - shownTrain.timestamp >= POSSIBLE_DELAY_NOTICE_MS;
   const ordinaryKey =
-    scheduledFirst && `${route.sourceStationId}/${departureIdentity(scheduledFirst)}`;
+    scheduledFirst && `${route.id}/${route.sourceStationId}/${departureIdentity(scheduledFirst)}`;
   const approachLayout = useRef<{ key?: string; needsPosition: boolean; compact: boolean }>({
     needsPosition: false,
     compact: false,
@@ -110,7 +116,6 @@ export function ToeiDepartureBoard({
   const needsPosition = competingCall || !!previousApproach?.needsPosition;
   const showsCurrentFirst =
     scheduledFirst &&
-    first === scheduledFirst &&
     shownTrain &&
     departureIdentity(scheduledFirst) === departureIdentity(shownTrain);
   const approachRequested =
@@ -119,21 +124,17 @@ export function ToeiDepartureBoard({
   const attention =
     !!showsCurrentFirst && approachRequested && (!needsPosition || ordinaryPosition.approaching);
   const compact = attention && (hasSpecialRow || !!previousApproach?.compact);
+  const retainCompact =
+    compact || (!!previousApproach?.compact && (approachRequested || ordinaryPosition.approaching));
   const retainPositionRequirement =
     !!ordinaryKey && (!!previousApproach?.needsPosition || (competingCall && approachRequested));
   useLayoutEffect(() => {
     approachLayout.current = {
       key: ordinaryKey,
       needsPosition: retainPositionRequirement,
-      compact: compact || (!!previousApproach?.compact && ordinaryPosition.approaching),
+      compact: retainCompact,
     };
-  }, [
-    ordinaryKey,
-    retainPositionRequirement,
-    compact,
-    previousApproach?.compact,
-    ordinaryPosition.approaching,
-  ]);
+  }, [ordinaryKey, retainPositionRequirement, retainCompact]);
   useDepartureDisplayDiagnostics(
     source,
     route,

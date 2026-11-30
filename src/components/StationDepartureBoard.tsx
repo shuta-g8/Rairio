@@ -20,10 +20,13 @@ import {
   matchedTrainPosition,
   statisticalArrivalTime,
 } from '../lib/toei-position';
-import type { DepartureBoardDisplay } from '../lib/live-departures';
 import type { PositionEstimate } from '../../shared/position-estimate';
 import { asakusaTrainType } from '../lib/asakusa-train-types';
-import type { StationDepartureBoardDisplay } from '../../shared/departure-board';
+import type {
+  CurrentDepartureBoard,
+  StationDepartureBoardDisplay,
+} from '../../shared/departure-board';
+import { reconcileToeiDisplay } from '../lib/toei-display';
 
 function withTrainType(route: Route, departure: Departure, liveType?: string): Departure {
   if (!departure.gtfs) return departure;
@@ -43,7 +46,7 @@ type BoardProps = {
   now: Date;
   positions?: TrainPositionsSnapshot | null;
   specialPositions?: TrainPositionsSnapshot | null;
-  serverDisplay?: StationDepartureBoardDisplay;
+  serverBoard?: CurrentDepartureBoard;
   onOpen: () => void;
   operation?: LineOperation;
   previous: boolean;
@@ -105,8 +108,9 @@ function ServerDepartureBoard({
 }
 
 /** Keep the live deadline across display-mode changes without retaining hidden boards. */
-function LocalDepartureBoard({ mode, route, now, positions, serverDisplay, ...props }: BoardProps) {
-  const schedules = schedulesForDate(route, editionServiceDate(now.getTime()));
+function LocalDepartureBoard({ mode, route, now, positions, serverBoard, ...props }: BoardProps) {
+  const day = editionServiceDate(now.getTime());
+  const schedules = schedulesForDate(route, day);
   const scoped = useMemo(
     () => ({ ...route, schedules: schedules ?? { weekday: [], saturday: [], holiday: [] } }),
     [route, schedules],
@@ -118,8 +122,29 @@ function LocalDepartureBoard({ mode, route, now, positions, serverDisplay, ...pr
       return false;
     }
   });
-  const localDisplay = useLiveDepartures(scoped, positions, now, !legacyDiagram, serverDisplay);
-  const display = serverDisplay ?? localDisplay;
+  const localDisplay = useLiveDepartures(scoped, positions, now, !legacyDiagram, serverBoard);
+  const serverDisplay = serverBoard?.display;
+  const edition = timetableEditionForDate(route, day);
+  const displayScope = JSON.stringify([route.id, route.sourceStationId, day, edition?.sha256]);
+  const lastDisplay = useRef<{ scope: string; frame: ReturnType<typeof reconcileToeiDisplay> }>(
+    undefined,
+  );
+  const toeiDisplay =
+    mode === 'toei' &&
+    (serverDisplay || lastDisplay.current || 'observedDepartures' in localDisplay)
+      ? reconcileToeiDisplay(
+          now.getTime(),
+          localDisplay,
+          serverBoard,
+          lastDisplay.current?.scope === displayScope ? lastDisplay.current.frame : undefined,
+        )
+      : undefined;
+  useLayoutEffect(() => {
+    lastDisplay.current = toeiDisplay && { scope: displayScope, frame: toeiDisplay };
+  }, [displayScope, toeiDisplay]);
+  const display: StationDepartureBoardDisplay =
+    toeiDisplay?.display ?? serverDisplay ?? localDisplay;
+  const source = toeiDisplay?.source ?? (serverDisplay ? 'server' : 'local');
   const first = display.board.kind === 'active' ? display.board.departures[0] : undefined;
   const collectedMode =
     mode === 'toei' &&
@@ -162,43 +187,43 @@ function LocalDepartureBoard({ mode, route, now, positions, serverDisplay, ...pr
       </article>
     );
   const Board = mode === 'toei' ? ToeiDepartureBoard : RouteCard;
-  const estimated = serverDisplay
-    ? serverDisplay.estimatedDiagram
-    : 'estimatedDiagram' in localDisplay
-      ? localDisplay.estimatedDiagram
+  const estimated =
+    source === 'server' || 'estimatedDiagram' in display
+      ? display.estimatedDiagram
       : forecast?.position;
-  const diagram: DepartureBoardDisplay = collectedMode
+  const diagram: StationDepartureBoardDisplay = collectedMode
     ? {
         ...display,
         position: props.operation && props.operation.state !== 'normal' ? undefined : estimated,
       }
     : display;
   const board = diagram.board;
-  const presentedBoard = serverDisplay
-    ? board
-    : board.kind === 'active' && board.departures.some((departure) => departure.gtfs)
-      ? {
-          ...board,
-          departures: board.departures.map((departure) =>
-            withTrainType(
-              scoped,
-              departure,
-              departure.gtfs
-                ? matchedTrainPosition(scoped, departure, positions, now)?.trainType
-                : undefined,
+  const presentedBoard =
+    source === 'server'
+      ? board
+      : board.kind === 'active' && board.departures.some((departure) => departure.gtfs)
+        ? {
+            ...board,
+            departures: board.departures.map((departure) =>
+              withTrainType(
+                scoped,
+                departure,
+                departure.gtfs
+                  ? matchedTrainPosition(scoped, departure, positions, now)?.trainType
+                  : undefined,
+              ),
             ),
-          ),
-        }
-      : board.kind === 'ended' && board.nextDeparture.gtfs
-        ? { ...board, nextDeparture: withTrainType(scoped, board.nextDeparture) }
-        : board;
+          }
+        : board.kind === 'ended' && board.nextDeparture.gtfs
+          ? { ...board, nextDeparture: withTrainType(scoped, board.nextDeparture) }
+          : board;
   const at =
-    !serverDisplay && props.operation?.state === 'normal'
+    source === 'local' && props.operation?.state === 'normal'
       ? statisticalArrivalTime(scoped, first, positions, now)
       : undefined;
   const arrivalEstimate =
-    props.operation?.state === 'normal' && serverDisplay
-      ? serverDisplay.arrivalEstimate
+    props.operation?.state === 'normal' && source === 'server'
+      ? display.arrivalEstimate
       : at === undefined
         ? undefined
         : new Date(at).toLocaleTimeString('ja-JP', {
@@ -206,7 +231,6 @@ function LocalDepartureBoard({ mode, route, now, positions, serverDisplay, ...pr
             hour: '2-digit',
             minute: '2-digit',
           });
-  const source = serverDisplay ? 'server' : 'local';
   return (
     <div style={{ display: 'contents' }} data-departure-board-state={source}>
       <Board

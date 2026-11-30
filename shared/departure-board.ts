@@ -1,4 +1,5 @@
 import type { DepartureBoardDisplay } from '../src/lib/live-departures.ts';
+import { departureIdentity } from '../src/lib/time.ts';
 import type { Route } from '../src/types.ts';
 import { TRAIN_POSITION_MAX_AGE } from './train-positions.ts';
 import {
@@ -54,6 +55,8 @@ export interface StationBoardPlan {
 export interface CurrentDepartureBoard {
   revision: string;
   display: StationDepartureBoardDisplay;
+  /** Effective time of the first row in the current plan. */
+  firstSince: number;
 }
 
 const revisions = new WeakMap<Route, { day: string; value: Promise<string | undefined> }>();
@@ -338,9 +341,19 @@ export function readStationBoardPlan(sample: StationBoardSample, monotonicNow: n
   for (const [routeId, route] of Object.entries(sample.plan.routes)) {
     if (route.validUntil <= expiryTime) continue;
     const following = route.frames.findIndex((frame) => frame.at > serverTime);
-    const frame = route.frames.at(following < 0 ? -1 : following - 1);
+    const frameIndex = following < 0 ? route.frames.length - 1 : following - 1;
+    const frame = route.frames[frameIndex];
     if (!frame) continue;
-    entries.push([routeId, { revision: route.revision, display: frame.display }]);
+    const firstKey = (board: DepartureBoardDisplay['board']) =>
+      board.kind === 'active' ? departureIdentity(board.departures[0]) : undefined;
+    const first = firstKey(frame.display.board);
+    let firstIndex = frameIndex;
+    while (firstIndex > 0 && firstKey(route.frames[firstIndex - 1].display.board) === first)
+      firstIndex--;
+    entries.push([
+      routeId,
+      { revision: route.revision, display: frame.display, firstSince: route.frames[firstIndex].at },
+    ]);
     nextChangeAt = Math.min(
       nextChangeAt,
       monotonicNow + (route.validUntil - expiryTime),

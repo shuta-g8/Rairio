@@ -1,5 +1,10 @@
 export const RELEASE_NOTES = [
   {
+    version: '1.6.2',
+    date: '2026-11-30',
+    changes: ['都営LCD風の接近案内と先発表示が、情報の更新時に安定するよう改善しました。'],
+  },
+  {
     version: '1.6.1',
     date: '2026-11-28',
     changes: [

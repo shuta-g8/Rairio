@@ -10,6 +10,7 @@ import {
   type HybridDepartureSession,
 } from '../src/lib/hybrid-departures.ts';
 import { resolveLiveDepartures } from '../src/lib/live-departures.ts';
+import { reconcileToeiDisplay } from '../src/lib/toei-display.ts';
 import { reviewedStation } from './helpers/reviewed-station.ts';
 
 const T = Date.parse('2026-11-15T10:05:00+09:00');
@@ -281,6 +282,55 @@ test('到着見込みを過ぎた古い接近は解除し、新しい進入観�
   d = resolve(r, at(17), clear, d.session);
   assert.equal(first(d), '10:05');
   assert.equal(first(resolve(r, at(18), clear, d.session)), '10:06');
+});
+
+test('欠測で接近案内が途切れても、同じ便の接近案内の上限を延長しない', () => {
+  const r = route();
+  const initial = approachingForecast(-80, -80);
+  initial.collected!.trains[0].projection!.advanceMs = 50_000;
+  let d = resolve(r, at(-80), initial);
+  assert.equal(d.presentation?.kind, 'approaching');
+  d = resolve(r, at(-20), null, d.session);
+  assert.equal(d.presentation?.kind, 'countdown');
+  d = resolve(r, at(-16), approachingForecast(-16, 60), d.session);
+  assert.equal(d.presentation?.kind, 'approaching');
+  d = resolve(r, at(10), approachingForecast(10, 60), d.session);
+  assert.equal(d.presentation?.kind, 'countdown');
+  assert.equal(d.closedApproaches?.[0], 'limit');
+  assert.equal(first(d), '10:05');
+});
+
+test('時刻表の接近案内の終了後、遅延便の初めての進入観測を案内できる', () => {
+  const r = route();
+  const scheduled = resolve(r, at(-75), null);
+  const shown = reconcileToeiDisplay(+at(-75), scheduled, undefined);
+  assert.equal(shown.display.presentation?.kind, 'approaching');
+  const hidden = resolve(r, at(-35), null, scheduled.session);
+  assert.equal(hidden.presentation?.kind, 'countdown');
+  for (const prior of [scheduled, hidden]) {
+    const incoming = resolve(r, at(20), positions(20), prior.session);
+    const displayed = reconcileToeiDisplay(+at(20), incoming, undefined, shown);
+    assert.equal(incoming.closedApproaches?.[0], null);
+    assert.equal(incoming.position?.segment, 'second');
+    assert.equal(displayed.display.presentation?.kind, 'approaching');
+    assert.equal(first(incoming), '10:05');
+    assert.equal(resolve(r, at(21), null, incoming.session).presentation?.kind, 'approaching');
+  }
+});
+
+test('接近表示が先に消灯していれば、後から発車を観測しても保持時間を延長しない', () => {
+  const r = route();
+  const incoming = approachingForecast(-80, -80);
+  incoming.collected!.trains[0].projection!.advanceMs = 50_000;
+  let d = resolve(r, at(-80), incoming);
+  assert.equal(d.presentation?.kind, 'approaching');
+  d = resolve(r, at(-21), incoming, d.session);
+  assert.equal(d.presentation?.kind, 'approaching');
+  d = resolve(r, at(-20), incoming, d.session);
+  assert.equal(d.presentation?.kind, 'countdown');
+  assert.equal(first(d), '10:05');
+  d = resolve(r, at(20), positions(20, 'clear'), d.session);
+  assert.equal(first(d), '10:06');
 });
 
 test('遅着のSSE推定は端末予測より優先し、失効しても開始済みの案内を維持する', () => {

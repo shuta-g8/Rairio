@@ -211,7 +211,7 @@ export function StationDepartures({
               previous={previousOperations}
               positions={trainPositions}
               specialPositions={specialPositions}
-              serverDisplay={serverBoards?.[route.id]?.display}
+              serverBoard={serverBoards?.[route.id]}
             />
           ))}
         </div>

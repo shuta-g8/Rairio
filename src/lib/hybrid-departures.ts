@@ -63,12 +63,17 @@ interface TrainState extends TrainDelayState {
   noticeIncomingSourceAt?: number;
   projectedApproachSourceAt?: number;
   approachContradictedAt?: number;
-  lastApproachAt?: number;
   lastShownApproachAt?: number;
   expiredNoticeSourceAt?: number;
   approachHiddenAt?: number;
   approachEndedAt?: number;
-  retirement?: { sourceAt: number; reason: 'observed' | 'projected' | 'deadline'; at?: number };
+  retirement?: {
+    sourceAt: number;
+    reason: 'observed' | 'projected' | 'deadline';
+    at?: number;
+    wasDisplayed?: boolean;
+    published?: boolean;
+  };
   serverFirstObservation?: StationDepartureBoardDisplay['firstObservation'];
   skippedNextAt?: number;
   waitForObservedDeparture?: boolean;
@@ -163,11 +168,56 @@ export function rememberServerDepartures(
   hybrid: ReturnType<typeof resolveHybridDepartures>,
   display: StationDepartureBoardDisplay | undefined,
   at: number,
+  previousPublishedDisplay?: StationDepartureBoardDisplay,
+  firstSince = at,
 ) {
   if (!display) return hybrid;
-  const trains = new Map(hybrid.session.trains);
   const rows = display.board.kind === 'active' ? display.board.departures : [];
   const first = rows[0] && departureIdentity(rows[0]);
+  const retired = first ? hybrid.session.trains.get(first)?.retirement : undefined;
+  const observation = display.firstObservation;
+  // A rejected rollback cannot discard the current train's observation lease.
+  if (
+    retired?.reason === 'observed' ||
+    (retired?.published &&
+      (!observation ||
+        observation.progress === 'before' ||
+        observation.sourceAt <= (retired.at ?? -Infinity) ||
+        observation.sourceAt < retired.sourceAt ||
+        at < observation.sourceAt ||
+        at >= observation.validUntil))
+  )
+    return hybrid;
+  const trains = new Map(hybrid.session.trains);
+  const previousRows =
+    previousPublishedDisplay?.board.kind === 'active'
+      ? previousPublishedDisplay.board.departures
+      : [];
+  for (const departure of previousRows) {
+    if (
+      departure.serviceDate !== hybrid.session.day ||
+      departure.timestamp > at ||
+      (rows[0] && departure.timestamp >= rows[0].timestamp)
+    )
+      continue;
+    const key = departureIdentity(departure);
+    const state = trains.get(key) ?? initialState();
+    // The browser has already used the published promotion. A delayed packet
+    // sampled before that decision cannot rewind the local timetable.
+    if (state.retirement?.reason !== 'observed' && !state.retirement?.published)
+      trains.set(key, {
+        ...state,
+        retirement: {
+          reason: 'deadline',
+          at: firstSince,
+          sourceAt: state.seenAt,
+          wasDisplayed: true,
+          published: true,
+        },
+        skippedNextAt: undefined,
+        skippedBeforeFirstResponse: false,
+      });
+  }
   for (const [key, state] of trains) {
     if (state.serverFirstObservation && key !== first)
       trains.set(key, { ...state, serverFirstObservation: undefined });
@@ -202,6 +252,7 @@ export function rememberServerDepartures(
           observed.progress === priorObservation.progress)) &&
       observed.sourceAt >= state.seenAt &&
       observed.sourceAt >= (state.retirement?.sourceAt ?? -Infinity) &&
+      (!state.retirement?.published || observed.sourceAt > (state.retirement.at ?? -Infinity)) &&
       (observed.sourceAt !== state.seenAt || state.progress !== 'departed')
     ) {
       state.serverFirstObservation =
@@ -279,6 +330,8 @@ export function resolveHybridDepartures(
   diagnostic?: HybridDiagnostic;
   estimatedDiagram?: DepartureBoardDisplay['position'];
   firstObservation?: StationDepartureBoardDisplay['firstObservation'];
+  closedApproaches?: StationDepartureBoardDisplay['closedApproaches'];
+  observedDepartures?: StationDepartureBoardDisplay['observedDepartures'];
 } {
   const scope = scopeFor(route);
   const measuredApproach =
@@ -470,10 +523,6 @@ export function resolveHybridDepartures(
       ? Math.min(Date.parse(fresh.validUntil), state.seenAt + TRAIN_POSITION_MAX_AGE)
       : 0;
     const currentObservation = fresh && observation?.updatedAt === fresh.updatedAt;
-    const wasApproaching =
-      prior?.active === key &&
-      state.lastApproachAt === prior.lastNow &&
-      state.approachHiddenAt === undefined;
     const wasShownApproaching = !!prior && state.lastShownApproachAt === prior.lastNow;
     // Compare source observations. A new SSE heartbeat can still carry an older position.
     const newerObservation = fresh && forecast && state.seenAt > forecast.sourceAt;
@@ -557,18 +606,24 @@ export function resolveHybridDepartures(
       restoreFromObservation =
         activeCoordinate === undefined || activeCoordinate < raw.coordinate || activeCoordinate > 0;
     }
+    const forecastCanRestore =
+      serverCanCorrect &&
+      forecast &&
+      (forecast.sourceAt > retiredSourceAt || newerLocalObservation) &&
+      noticeProgress &&
+      noticeProgress !== 'departed' &&
+      timestamp < hardStop &&
+      (!retirement?.wasDisplayed ||
+        (forecast.sourceAt > (retirement.at ?? -Infinity) &&
+          (forecast.observedProgress === 'approaching' || forecast.observedProgress === 'here')) ||
+        (newerLocalObservation &&
+          state.seenAt > (retirement.at ?? -Infinity) &&
+          (raw.coordinate === -0.5 || raw.coordinate === 0)));
     if (
       retirement &&
       !restoreFromObservation &&
       !(reconsiderSkipped && (guidance || followingFirst)) &&
-      !(
-        serverCanCorrect &&
-        forecast &&
-        (forecast.sourceAt > retiredSourceAt || newerLocalObservation) &&
-        noticeProgress &&
-        noticeProgress !== 'departed' &&
-        timestamp < hardStop
-      )
+      !forecastCanRestore
     ) {
       trains.set(key, state);
       continue;
@@ -691,11 +746,20 @@ export function resolveHybridDepartures(
           withinEarlyStart ||
           state.noticeDeadline !== undefined);
       if (liveApproach) {
-        if (Number.isFinite(incomingSourceAt))
+        if (Number.isFinite(incomingSourceAt)) {
+          // The first observed entry can follow a timetable notice that has already expired.
+          if (
+            state.noticeIncomingSourceAt === undefined &&
+            timestamp >= (state.noticeDeadline ?? Infinity)
+          ) {
+            state.noticeStartedAt = undefined;
+            state.noticeDeadline = undefined;
+          }
           state.noticeIncomingSourceAt = Math.max(
             state.noticeIncomingSourceAt ?? -Infinity,
             incomingSourceAt,
           );
+        }
         state.noticeDeadline = Math.max(
           usesEstimate ? incomingUntil : -Infinity,
           forecastEnd ??
@@ -736,61 +800,6 @@ export function resolveHybridDepartures(
     // A resumed tab can move past observations the user has already missed.
     if (cleared || (!followingFirst && timestamp >= Math.min(hardStop, holdUntil)))
       approaching = false;
-    if (wasApproaching && !approaching)
-      state.approachHiddenAt =
-        timestamp - prior.lastNow < TRAIN_POSITIONS_INTERVAL ? timestamp : prior.lastNow;
-    // On a late, confirmed departure the source time already accounts for time in
-    // transit to the receiver. Do not add the same wait again on receipt.
-    if (observedLateExit && state.approachHiddenAt !== undefined)
-      state.approachHiddenAt = Math.min(state.approachHiddenAt, state.seenAt);
-    const afterApproach = (state.approachHiddenAt ?? -Infinity) + TRAIN_POSITIONS_INTERVAL;
-    const switchAt = Math.min(hardStop, Math.max(holdUntil, afterApproach));
-    // While the first train is held, the timetable alone cannot retire its successor.
-    if ((cleared && timestamp >= afterApproach) || (!followingFirst && timestamp >= switchAt)) {
-      if (prior?.active === key)
-        lastTurnover = {
-          train: key,
-          at: timestamp,
-          reason: cleared
-            ? guidance?.progress && !observedLateExit
-              ? 'estimate'
-              : 'clearance'
-            : 'deadline',
-        };
-      // HTTP and SSE can disagree about the same sample after reconnecting.
-      state.retirement = {
-        at: timestamp,
-        sourceAt: Math.max(state.seenAt, forecast?.sourceAt ?? -Infinity),
-        reason: cleared
-          ? guidance?.beforeProjectedDeparture && !observedLateExit
-            ? 'projected'
-            : 'observed'
-          : 'deadline',
-      };
-      // The displayed next can expire before the feed has ever observed it near this station.
-      if (
-        !cleared &&
-        prior?.next === key &&
-        progress === undefined &&
-        !state.visited &&
-        state.progress !== 'departed' &&
-        state.approachEndedAt === undefined &&
-        timestamp < hardStop
-      )
-        state.skippedNextAt = timestamp;
-      if (cleared || (endLeadMs === 0 && state.noticeDeadline !== undefined))
-        state.approachEndedAt ??= timestamp;
-      state.noticeStartedAt = undefined;
-      state.skippedBeforeFirstResponse =
-        useEstimates &&
-        (!positions || positions.collected === null) &&
-        !Number.isFinite(prior?.collectedAt) &&
-        prior?.active !== key;
-      trains.set(key, state);
-      continue;
-    }
-    // The display can wait for a less speculative approach or hide an overdue one.
-    // Use the original approach transitions for the lead train's hold interval.
     let showApproach = approaching;
     let waitingForApproach = false;
     if (endLeadMs > 0) {
@@ -818,8 +827,64 @@ export function resolveHybridDepartures(
           timestamp < estimate.projectedApproachAt) ||
           (noticeProgress === undefined && !inWindow));
       showApproach = approaching && !expiredNotice && !waitingForApproach;
+      // Preserve the observed approach budget across feed gaps.
       if (showApproach) state.noticeStartedAt ??= timestamp;
-      else if (state.noticeTimedOutAt === undefined) state.noticeStartedAt = undefined;
+      else if (state.noticeIncomingSourceAt === undefined && state.noticeTimedOutAt === undefined)
+        state.noticeStartedAt = undefined;
+    }
+    if (prior?.active === key && wasShownApproaching && !showApproach)
+      state.approachHiddenAt =
+        timestamp - prior.lastNow < TRAIN_POSITIONS_INTERVAL ? timestamp : prior.lastNow;
+    // On a late, confirmed departure the source time already accounts for time in
+    // transit to the receiver. Do not add the same wait again on receipt.
+    if (observedLateExit && state.approachHiddenAt !== undefined)
+      state.approachHiddenAt = Math.min(state.approachHiddenAt, state.seenAt);
+    const afterApproach = (state.approachHiddenAt ?? -Infinity) + TRAIN_POSITIONS_INTERVAL;
+    const switchAt = Math.min(hardStop, Math.max(holdUntil, afterApproach));
+    // While the first train is held, the timetable alone cannot retire its successor.
+    if ((cleared && timestamp >= afterApproach) || (!followingFirst && timestamp >= switchAt)) {
+      if (prior?.active === key)
+        lastTurnover = {
+          train: key,
+          at: timestamp,
+          reason: cleared
+            ? guidance?.progress && !observedLateExit
+              ? 'estimate'
+              : 'clearance'
+            : 'deadline',
+        };
+      // HTTP and SSE can disagree about the same sample after reconnecting.
+      state.retirement = {
+        at: timestamp,
+        wasDisplayed: prior?.active === key || prior?.next === key,
+        sourceAt: Math.max(state.seenAt, forecast?.sourceAt ?? -Infinity),
+        reason: cleared
+          ? guidance?.beforeProjectedDeparture && !observedLateExit
+            ? 'projected'
+            : 'observed'
+          : 'deadline',
+      };
+      // The displayed next can expire before the feed has ever observed it near this station.
+      if (
+        !cleared &&
+        prior?.next === key &&
+        progress === undefined &&
+        !state.visited &&
+        state.progress !== 'departed' &&
+        state.approachEndedAt === undefined &&
+        timestamp < hardStop
+      )
+        state.skippedNextAt = timestamp;
+      if (cleared || (endLeadMs === 0 && state.noticeDeadline !== undefined))
+        state.approachEndedAt ??= timestamp;
+      state.noticeStartedAt = undefined;
+      state.skippedBeforeFirstResponse =
+        useEstimates &&
+        (!positions || positions.collected === null) &&
+        !Number.isFinite(prior?.collectedAt) &&
+        !state.retirement.wasDisplayed;
+      trains.set(key, state);
+      continue;
     }
     state.lastShownApproachAt = showApproach ? timestamp : undefined;
     trains.set(key, state);
@@ -844,9 +909,8 @@ export function resolveHybridDepartures(
         if (endLeadMs > 0 && guidance?.projectedApproach && !directlyApproaching)
           state.projectedApproachSourceAt = guidance.sourceAt;
         else if (noticeProgress === 'approaching') state.projectedApproachSourceAt = undefined;
-        state.lastApproachAt = timestamp;
-        state.approachHiddenAt = undefined;
       }
+      if (showApproach) state.approachHiddenAt = undefined;
       const arrived = endLeadMs > 0 && state.approachEndedAt !== undefined;
       const unconfirmedRegression =
         progress === 'before' &&
@@ -908,6 +972,17 @@ export function resolveHybridDepartures(
     : first.serviceDate > day
       ? { kind: 'ended', nextDeparture: first }
       : { kind: 'active', departures: selected };
+  const closedApproaches =
+    board.kind === 'active'
+      ? board.departures.map((departure) => {
+          const state = trains.get(departureIdentity(departure));
+          if (state?.approachEndedAt !== undefined) return 'arrival' as const;
+          return state?.noticeTimedOutAt !== undefined ? ('limit' as const) : null;
+        })
+      : undefined;
+  const observedDepartures = [...trains].flatMap(([key, state]) =>
+    state.retirement?.reason === 'observed' ? [key] : [],
+  );
   return {
     board,
     presentations,
@@ -915,6 +990,8 @@ export function resolveHybridDepartures(
     position,
     estimatedDiagram,
     firstObservation,
+    closedApproaches,
+    observedDepartures,
     livePhase: diagnostic?.phase === 'approaching' ? 'approaching' : 'holding',
     diagnostic,
     session: {
