@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef } from 'react';
 import { toeiDisplayLanguage } from '../lib/toei-language';
+import { observeToeiTextLayout, toeiTextInk } from '../lib/toei-text-measure';
 
 const TRANSLATIONS = [
   { lang: 'ja', labels: ['せんぱつ', 'じはつ'] },
@@ -10,14 +12,82 @@ const TRANSLATIONS = [
 // Checked against photographed Oedo Line LCDs at Kachidoki (May 2019):
 // https://ys223.blogspot.com/2019/05/lcd.html
 // IMG_1183 (kana), IMG_1184 (English), IMG_1185 (Chinese), IMG_1186 (Korean).
-export function ToeiDepartureRank({ index, now }: { index: number; now: Date }) {
+export function ToeiDepartureRank({
+  index,
+  now,
+  type,
+}: {
+  index: number;
+  now: Date;
+  type?: string;
+}) {
   const order = index === 0 ? 0 : 1;
   const translation = TRANSLATIONS.find(({ lang }) => lang === toeiDisplayLanguage(now))!;
+  const mainRef = useRef<HTMLSpanElement>(null);
+  const readingRef = useRef<HTMLSpanElement>(null);
+  const limitWidth = order === 0 && (translation.lang === 'ja' || translation.lang === 'ko');
+  useLayoutEffect(() => {
+    const main = mainRef.current!;
+    const reading = readingRef.current!;
+    const row = main.closest<HTMLElement>('.departure-type')!;
+    const badge = row.querySelector<HTMLElement>('.train-type');
+    const name = badge?.querySelector<HTMLElement>('.toei-type-name > .toei-fit-text');
+    const label = badge?.querySelector<HTMLElement>('.toei-type-translation > .toei-fit-text');
+
+    // The containing block is positioned, so offsets do not include the row's flip transform.
+    function top(element: HTMLElement) {
+      let y = 0;
+      for (let node: HTMLElement | null = element; node && node !== row;) {
+        y += node.offsetTop;
+        node = node.offsetParent as HTMLElement | null;
+      }
+      return y;
+    }
+    function fit() {
+      if (limitWidth) {
+        const scale = Math.min(
+          1,
+          parseFloat(getComputedStyle(main).width) / parseFloat(getComputedStyle(reading).width),
+        );
+        if (Number.isFinite(scale)) reading.style.setProperty('--toei-rank-width', String(scale));
+      } else reading.style.removeProperty('--toei-rank-width');
+
+      let upper = 0;
+      let lower = 0;
+      if (order === 1) {
+        const frame = badge ?? main.parentElement!;
+        const frameTop = top(frame);
+        const height = frame.offsetHeight;
+        const inset = Math.max(1.5, height * 0.06);
+        upper = frameTop + inset - top(main) - toeiTextInk(main).top;
+        lower = frameTop + height - inset - top(reading) - toeiTextInk(reading).bottom;
+      } else if (name && label) {
+        const kanji = [...name.childNodes]
+          .filter(
+            (node) =>
+              !(node instanceof Element && node.matches('.toei-type-prefix, .toei-type-airplane')),
+          )
+          .map((node) => node.textContent)
+          .join('');
+        upper = top(name) + toeiTextInk(name, kanji).top - top(main) - toeiTextInk(main).top;
+        lower = top(label) + toeiTextInk(label).bottom - top(reading) - toeiTextInk(reading).bottom;
+      }
+      main.style.setProperty('--toei-rank-shift', `${upper}px`);
+      reading.style.setProperty('--toei-rank-shift', `${lower}px`);
+    }
+    fit();
+    return observeToeiTextLayout(row, fit, [main, reading, ...(badge ? [badge] : [])]);
+  }, [order, limitWidth, translation.lang, type]);
+
   return (
     <>
-      <span>{order === 0 ? '先発' : '次発'}</span>
+      <span ref={mainRef} className="toei-rank-main">
+        {order === 0 ? '先発' : '次発'}
+      </span>
       <span className="toei-rank-translation" lang={translation.lang} aria-hidden="true">
-        {translation.labels[order]}
+        <span ref={readingRef} className="toei-rank-reading">
+          {translation.labels[order]}
+        </span>
       </span>
     </>
   );

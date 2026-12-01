@@ -5,6 +5,7 @@ import {
   OPERATIONS_CATALOG,
   STATION_BASICS_SOURCE,
   STATION_INFO_SOURCE,
+  TOEI_SYMBOLS_SOURCE,
 } from '../../../shared/transit-source';
 import { JourneyDataCredits } from '../JourneyDataCredits';
 
@@ -93,6 +94,13 @@ export function LegalContent({ section }: { section: LegalSection }) {
               駅情報
             </a>
             （CC BY 4.0）を使用しています。駅の座標は現在地付近の駅の判定にも利用します。
+          </p>
+          <p>
+            都営地下鉄の路線記号と駅番号アイコンは、東京都交通局が公共交通オープンデータセンターで公開した
+            <a href={TOEI_SYMBOLS_SOURCE} target="_blank" rel="noreferrer">
+              画像データ
+            </a>
+            （CC BY 4.0）を切り出し、表示サイズに合わせて使用しています。
           </p>
           <p>
             本アプリは東京都交通局・公共交通オープンデータ協議会の公式サービスではありません。データの更新状況や運行変更により、表示と実際の運行が異なる場合があります。

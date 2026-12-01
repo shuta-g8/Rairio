@@ -8,6 +8,7 @@
   --toei-map-line-center: calc(var(--toei-map-line-bottom) + var(--toei-map-line-height) / 2);
   --toei-map-line-top: calc(var(--toei-map-line-bottom) + var(--toei-map-line-height));
   --toei-map-cut-width: 0.8cqw;
+  --toei-map-start-cut-offset: -1cqw;
   --toei-map-chevron-depth: calc(var(--toei-map-cut-width) * 0.6);
   --toei-map-branch-center: 3cqw;
   --toei-map-branch-bottom: var(--toei-map-line-top);
@@ -79,7 +80,7 @@
 }
 .toei-stop-information[data-direction='left'] .toei-stop-diagram > li:first-child::after {
   left: auto;
-  right: -1.4cqw;
+  right: var(--toei-map-start-cut-offset);
 }
 .toei-stop-information[data-direction='left']:not([data-terminal])
   .toei-stop-diagram
@@ -161,7 +162,7 @@
   left: -1.6cqw;
 }
 .toei-stop-diagram > li:first-child::after {
-  left: -1.4cqw;
+  left: var(--toei-map-start-cut-offset);
   right: auto;
 }
 .toei-stop-information[data-direction='right'] .toei-stop-diagram > li[data-route-start]::before {
@@ -384,6 +385,9 @@
   opacity: 0.7;
 }
 .toei-stop-code {
+  --toei-badge-ring-color: var(--line-color);
+  --toei-badge-ring-width: 0.15cqw;
+  --toei-badge-rim-width: 0.06cqw;
   position: absolute;
   z-index: 1;
   bottom: calc(var(--toei-map-line-top) - var(--toei-map-node-size));
@@ -467,6 +471,10 @@
   transform-origin: left center;
 }
 .toei-transfer-symbol {
+  --toei-badge-ring-color: var(--transfer-color);
+  --toei-badge-ring-width: calc(0.15cqw * var(--toei-transfer-scale, 1));
+  --toei-badge-rim-width: 0.06cqw;
+  position: relative;
   display: grid;
   place-items: center;
   flex-shrink: 0;

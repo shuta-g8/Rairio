@@ -5,6 +5,7 @@ import {
   observeToeiTextLayout,
   readToeiTextLines,
   resetToeiText,
+  toeiTextInk,
   toeiTextWidths,
 } from '../lib/toei-text-measure';
 
@@ -31,6 +32,43 @@ function fixedHeadingWidth(heading: HTMLElement) {
   }
   const { paddingLeft, paddingRight } = getComputedStyle(heading);
   return fixedWidth(heading) + parseFloat(paddingLeft) + parseFloat(paddingRight);
+}
+
+function fitTwoLineTranslation(
+  root: HTMLElement,
+  heading: HTMLElement[],
+  translation: HTMLElement,
+) {
+  // Layout offsets stay in the board's coordinates while the row is flipping.
+  function layoutTop(element: HTMLElement) {
+    let top = 0;
+    for (let node: HTMLElement | null = element; node && node !== root;) {
+      top += node.offsetTop;
+      node = node.offsetParent as HTMLElement | null;
+    }
+    return top;
+  }
+  function bounds(lines: HTMLElement[]) {
+    const ink = lines.map((line) => {
+      const top = layoutTop(line);
+      const glyphs = toeiTextInk(line);
+      return { top: top + glyphs.top, bottom: top + glyphs.bottom };
+    });
+    return {
+      top: Math.min(...ink.map((line) => line.top)),
+      bottom: Math.max(...ink.map((line) => line.bottom)),
+    };
+  }
+
+  const source = bounds([...translation.children] as HTMLElement[]);
+  const target = bounds(heading);
+  const center = layoutTop(translation) + parseFloat(getComputedStyle(translation).height) / 2;
+  const scale = (target.bottom - target.top) / (source.bottom - source.top);
+  if (!Number.isFinite(scale) || scale <= 0) return 1;
+  const shift = target.top - (center + (source.top - center) * scale);
+  translation.style.setProperty('--toei-two-line-scale', String(scale));
+  translation.style.setProperty('--toei-two-line-shift', `${shift}px`);
+  return scale;
 }
 
 /** Fit Japanese and translated names within their own shared row columns. */
@@ -69,14 +107,16 @@ export function useToeiTextFit() {
 
       if (translations && translation) {
         resetToeiText(translation);
+        const heightScale =
+          translations.dataset.lines === '2' ? fitTwoLineTranslation(root, texts, translation) : 1;
         const lines = readToeiTextLines(translation, true);
         const available = translations.clientWidth;
-        const width = selectToeiTextWidth(toeiTextWidths(lines), available);
+        const width = selectToeiTextWidth(toeiTextWidths(lines), available / heightScale);
         translation.style.width = 'max-content';
         const naturalWidth = translation.offsetWidth;
         const measured = applyToeiTextWidth(translation, lines, width, true);
         const unscaled = Math.max(naturalWidth, (measured * 100) / width);
-        const scale = Math.min(width / 100, available / Math.max(1, unscaled));
+        const scale = Math.min((width / 100) * heightScale, available / Math.max(1, unscaled));
         translation.style.setProperty('--toei-text-scale', String(scale));
         translation.style.width = `${unscaled}px`;
       }

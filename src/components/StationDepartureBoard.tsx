@@ -88,7 +88,7 @@ function ServerDepartureBoard({
       ) : (
         <article className="route-card" aria-busy={pending}>
           <header>
-            <RailMark color={route.color} symbol={lineSymbol(route.line)} />
+            <RailMark color={route.color} symbol={lineSymbol(route.line)} railwayId={route.id} />
             <h3>
               {lineName(route.line)} {route.direction}方面
             </h3>
@@ -178,7 +178,7 @@ function LocalDepartureBoard({ mode, route, now, positions, serverBoard, ...prop
     return (
       <article className="route-card" data-timetable-unavailable="true">
         <header>
-          <RailMark color={route.color} symbol={lineSymbol(route.line)} />
+          <RailMark color={route.color} symbol={lineSymbol(route.line)} railwayId={route.id} />
           <h3>
             {lineName(route.line)} {route.direction}方面
           </h3>

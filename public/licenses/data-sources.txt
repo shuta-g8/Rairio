@@ -9,6 +9,9 @@ Station timetables: https://ckan.odpt.org/dataset/r_station_timetable-toei
 Train timetables: https://ckan.odpt.org/dataset/r_train_timetable-toei
 Station information and coordinates: https://ckan.odpt.org/dataset/r_station-toei
 Station basics: https://catalog.data.metro.tokyo.lg.jp/dataset/t000018d0000000053
+Subway line and station icons: https://ckan.odpt.org/dataset/r_image-toei
+Icon provider: 東京都交通局 (Bureau of Transportation, Tokyo Metropolitan Government).
+Rairio extracts and scales icons from the source PDF and packs them into a sprite with a white LCD rim.
 Train operations: https://ckan.odpt.org/dataset/r_train_status-toei
 Train locations: https://ckan.odpt.org/dataset/r_train_location-toei
 Modifications by Rairio: select the four subway lines; merge line-specific station IDs;

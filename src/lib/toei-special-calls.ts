@@ -107,7 +107,12 @@ function describesCall(guide: ToeiStopGuide | undefined, current: string, termin
   return guide.stations.some((station) => station.id === current && station.kind === 'pass');
 }
 
-function candidates(route: Route, positions: TrainPositionsSnapshot | null | undefined, now: Date) {
+function candidates(
+  route: Route,
+  positions: TrainPositionsSnapshot | null | undefined,
+  now: Date,
+  onlyKind?: ToeiSpecialCall['kind'],
+) {
   const nowMs = now.getTime();
   if (!positions || !Number.isFinite(nowMs)) return [];
   const fetchedAt = Date.parse(positions.fetchedAt);
@@ -142,6 +147,8 @@ function candidates(route: Route, positions: TrainPositionsSnapshot | null | und
     )
       continue;
     const terminal = destinationStation === route.sourceStationId;
+    const kind = terminal ? 'terminates' : 'pass';
+    if (onlyKind && kind !== onlyKind) continue;
     const hasScheduledDeparture = scheduledIds.has(position.id);
     if (hasScheduledDeparture && !terminal) continue;
     if (!terminal && trainType !== EXPRESS_WITH_SKIPPED_STOPS[position.railwayId]) continue;
@@ -184,7 +191,7 @@ function candidates(route: Route, positions: TrainPositionsSnapshot | null | und
       const nextIndex = next ? order.findIndex((station) => station.id === next.id) : -1;
       if (!terminal && nextIndex < movement.to) break;
       result.push({
-        kind: terminal ? 'terminates' : 'pass',
+        kind,
         position,
         sourceAt,
         destination,
@@ -207,10 +214,11 @@ export function toeiSpecialCallStationIds(
   route: Route,
   positions: TrainPositionsSnapshot | null | undefined,
   now: Date,
+  onlyKind?: ToeiSpecialCall['kind'],
 ): string[] {
   return [
     ...new Set(
-      candidates(route, positions, now).flatMap(({ upstream, downstream }) =>
+      candidates(route, positions, now, onlyKind).flatMap(({ upstream, downstream }) =>
         downstream ? [upstream, downstream] : [upstream],
       ),
     ),
@@ -329,8 +337,9 @@ export function resolveToeiSpecialCalls(
   positions: TrainPositionsSnapshot | null | undefined,
   now: Date,
   neighbors: ReadonlyMap<string, StationData>,
+  onlyKind?: ToeiSpecialCall['kind'],
 ): ToeiSpecialCall[] {
-  const prospective = candidates(route, positions, now);
+  const prospective = candidates(route, positions, now, onlyKind);
   if (!prospective.length) return [];
   const date = serviceDate(now);
   const current = route.sourceStationId!.split('.').at(-1)!.toLowerCase();

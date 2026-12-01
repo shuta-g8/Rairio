@@ -31,7 +31,7 @@ export function trainTypeLabel(type: string, _secondary = false, railwayId = '')
 
 /** Display spacing only: timetable/service keys and accessible labels stay intact. */
 export function spacedTrainTypeName(name: string): string {
-  return name.replace(/^(\p{Script=Han})(\p{Script=Han})$/u, '$1 $2');
+  return /^\p{Script=Han}{2,3}$/u.test(name) ? [...name].join(' ') : name;
 }
 
 // Color categories follow the Keisei/Keikyu official stop guide and photographed

@@ -1,82 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { timetableEditionForDate } from '../../shared/timetable-editions';
-import {
-  TRAIN_POSITION_MAX_AGE,
-  TRAIN_POSITIONS_INTERVAL,
-  trainPositionIsFresh,
-  type TrainPositionsSnapshot,
-} from '../../shared/train-positions';
+import type { TrainPositionsSnapshot } from '../../shared/train-positions';
 import { fetchStation } from '../lib/data';
 import { serviceDate } from '../lib/time';
-import {
-  resolveToeiSpecialCalls,
-  toeiSpecialCallStationIds,
-  type ToeiSpecialCall,
-} from '../lib/toei-special-calls';
+import { resolveToeiSpecialCalls, toeiSpecialCallStationIds } from '../lib/toei-special-calls';
 import type { Route, StationData } from '../types';
 
 const empty = new Map<string, StationData>();
-const POSITION_POLL_GRACE_MS = 2_000;
-
-interface InboundTerminal {
-  call: ToeiSpecialCall;
-  validUntil: number;
-  omittedAt?: number;
-}
-
-function retainInboundTerminals(
-  route: Route,
-  snapshot: TrainPositionsSnapshot,
-  now: number,
-  calls: ToeiSpecialCall[],
-  previous: readonly InboundTerminal[],
-) {
-  const inbound: InboundTerminal[] = [];
-  for (const call of calls) {
-    if (call.kind !== 'terminates') continue;
-    const position = snapshot.trains.find((position) => position.id === call.trainId)!;
-    if (position.fromStation === route.sourceStationId) continue;
-    inbound.push({
-      call,
-      validUntil: Math.min(
-        Date.parse(position.validUntil),
-        Date.parse(position.updatedAt) + TRAIN_POSITION_MAX_AGE,
-      ),
-    });
-  }
-
-  if (!previous.length) return inbound;
-  const fetchedAt = Date.parse(snapshot.fetchedAt);
-  const direction = route.id.slice(`Toei.${route.railwayId}.`.length);
-  const hasFreshPositions = snapshot.trains.some(
-    (position) =>
-      position.railwayId === route.railwayId &&
-      position.direction === direction &&
-      Date.parse(position.updatedAt) <= fetchedAt &&
-      trainPositionIsFresh(position, now),
-  );
-  if (!hasFreshPositions) return inbound;
-
-  for (const terminal of previous) {
-    const { call, validUntil, omittedAt } = terminal;
-    if (
-      (omittedAt === undefined ? fetchedAt >= call.expiresAt : fetchedAt !== omittedAt) ||
-      snapshot.trains.some((position) => position.id === call.trainId)
-    )
-      continue;
-    // A single healthy poll can omit an inbound train. Keep its verified order
-    // through the next poll, within the source's existing position validity.
-    const expiresAt = Math.min(
-      validUntil,
-      fetchedAt + TRAIN_POSITIONS_INTERVAL + POSITION_POLL_GRACE_MS,
-    );
-    if (now >= expiresAt) continue;
-    inbound.push({ ...terminal, omittedAt: fetchedAt });
-    calls.push({ ...call, expiresAt });
-  }
-  return inbound;
-}
-
 export function useToeiSpecialCalls(
   route: Route,
   positions: TrainPositionsSnapshot | null | undefined,
@@ -112,7 +42,7 @@ export function useToeiSpecialCalls(
 
   const [loaded, setLoaded] = useState<{ scope: string; stations: Map<string, StationData> }>();
   const stations = loaded?.scope === scope ? loaded.stations : empty;
-  const missing = toeiSpecialCallStationIds(route, snapshot, now)
+  const missing = toeiSpecialCallStationIds(route, snapshot, now, 'pass')
     .filter((id) => !stations.has(id))
     .sort()
     .join(',');
@@ -138,12 +68,5 @@ export function useToeiSpecialCalls(
     return () => controller.abort();
   }, [date, fetchedAt, missing, scope]);
 
-  const terminals = useRef<{ scope: string; inbound: readonly InboundTerminal[] }>(undefined);
-  const calls = resolveToeiSpecialCalls(route, snapshot, now, stations);
-  const previous = terminals.current?.scope === scope ? terminals.current.inbound : [];
-  const inbound = snapshot && retainInboundTerminals(route, snapshot, nowMs, calls, previous);
-  useLayoutEffect(() => {
-    terminals.current = inbound?.length ? { scope, inbound } : undefined;
-  }, [inbound, scope]);
-  return calls.sort((a, b) => a.at - b.at || a.trainId.localeCompare(b.trainId));
+  return resolveToeiSpecialCalls(route, snapshot, now, stations, 'pass');
 }

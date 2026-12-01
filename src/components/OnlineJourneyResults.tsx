@@ -72,7 +72,7 @@ function onlineStationNumber(
   const symbol = journeyLineSymbol(onlineJourneyLineId(leg));
   if (symbol?.code && /^[A-Z]{1,3}$/.test(symbol.code) && !code.startsWith(`${symbol.code}-`))
     return;
-  return { code, line: leg.line, color: symbol?.color };
+  return { code, line: leg.line, color: symbol?.color, toei: leg.toei };
 }
 
 export function OnlineJourneyResults({
@@ -148,36 +148,6 @@ export function OnlineJourneyResults({
         <p className="journey-data-note">
           NAVITIMEの応答から、表示中の経路の参考運賃を確認できませんでした。
         </p>
-      )}
-      {fareState?.fares && fareState.fares.length > 0 && (
-        <table className="journey-fare-comparison">
-          <caption>検索結果の参考運賃比較</caption>
-          <thead>
-            <tr>
-              <th scope="col">経路（発時刻・路線）</th>
-              <th scope="col">IC</th>
-              <th scope="col">きっぷ</th>
-            </tr>
-          </thead>
-          <tbody>
-            {routes.map((route) => {
-              const fare = fareState.fares?.find((item) => item.id === route.id);
-              return (
-                <tr key={route.id}>
-                  <th scope="row">
-                    {clock.format(route.start)}　
-                    {route.legs
-                      .filter((leg) => !leg.walk)
-                      .map((leg) => leg.line)
-                      .join(' → ')}
-                  </th>
-                  <td>{fare?.ic == null ? '未確認' : fare.ic + '円'}</td>
-                  <td>{fare == null ? '未確認' : fare.ticket + '円'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
       )}
       {routes.slice(0, shown).map((route, index) => (
         <OnlineRoute

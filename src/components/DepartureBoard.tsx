@@ -132,6 +132,7 @@ export function DepartureRow({
   rankContent,
   showRank = true,
   typeContent,
+  typeAppearance,
   showType = true,
   showNextDay = true,
   trailingContent,
@@ -147,6 +148,7 @@ export function DepartureRow({
   rankContent?: ReactNode;
   showRank?: boolean;
   typeContent?: ReactNode;
+  typeAppearance?: { name: string; color: string };
   showType?: boolean;
   showNextDay?: boolean;
   trailingContent?: ReactNode;
@@ -157,8 +159,8 @@ export function DepartureRow({
   const tomorrow = isFutureJapanDate(departure.timestamp, now);
   const railwayId =
     route.railwayId || ({ A: 'Asakusa', I: 'Mita', S: 'Shinjuku' }[lineSymbol(route.line)] ?? '');
-  const typeName = trainTypeName(departure.type, railwayId);
-  const typeBackground = trainTypeColor(departure.type, railwayId);
+  const typeName = typeAppearance?.name ?? trainTypeName(departure.type, railwayId);
+  const typeBackground = typeAppearance?.color ?? trainTypeColor(departure.type, railwayId);
   return (
     <div className={`departure-row ${index === 0 ? 'first' : 'second'}`} data-flip={flip}>
       {(showRank || (showType && departure.type)) && (
@@ -291,7 +293,7 @@ const RouteHeading = memo(function RouteHeading({
 }) {
   return (
     <div className="route-card-heading">
-      <RailMark color={route.color} symbol={lineSymbol(route.line)} />
+      <RailMark color={route.color} symbol={lineSymbol(route.line)} railwayId={route.id} />
       <div>
         <p className="line-title">{lineName(route.line)}</p>
         <h3>

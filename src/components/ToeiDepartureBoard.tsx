@@ -8,7 +8,7 @@ import { toeiDestinationTranslation } from '../lib/toei-destination-text';
 import {
   FlippingToeiDepartureRow,
   ToeiDepartureRow,
-  ToeiSpecialDepartureRow,
+  ToeiPassDepartureRow,
 } from './ToeiDepartureRow';
 import { RailMark } from './RailMark';
 import { OperationBadge, StatusBadge } from './operations/OperationBadge';
@@ -112,7 +112,7 @@ export function ToeiDepartureBoard({
   const previousApproach =
     approachLayout.current.key === ordinaryKey ? approachLayout.current : undefined;
   // Once the trains can be confused, the timetable alone cannot restart this notice.
-  const competingCall = firstIsSpecial || specials.some((call) => !call.beforeApproach);
+  const competingCall = specials.length > 0;
   const needsPosition = competingCall || !!previousApproach?.needsPosition;
   const showsCurrentFirst =
     scheduledFirst &&
@@ -145,7 +145,7 @@ export function ToeiDepartureBoard({
   function renderRow({ departure, phase }: typeof firstFlip, index: number) {
     if (!departure) return;
     return 'kind' in departure ? (
-      <ToeiSpecialDepartureRow kind={departure.kind} phase={phase} index={index} />
+      <ToeiPassDepartureRow phase={phase} index={index} />
     ) : (
       <ToeiDepartureRow departure={departure} phase={phase} index={index} now={now} route={route} />
     );
@@ -154,7 +154,9 @@ export function ToeiDepartureBoard({
   return (
     <article
       className="route-card toei-board"
-      data-railway={route.railwayId || (lineSymbol(route.line) === 'E' ? 'Oedo' : undefined)}
+      data-railway={
+        route.railwayId || { E: 'Oedo', I: 'Mita', S: 'Shinjuku' }[lineSymbol(route.line)]
+      }
       style={
         {
           '--line-color': route.color,
@@ -165,7 +167,7 @@ export function ToeiDepartureBoard({
       <div className="toei-board-housing">
         <div className="toei-board-layout">
           <header className="toei-board-heading">
-            <RailMark color={route.color} symbol={lineSymbol(route.line)} />
+            <RailMark color={route.color} symbol={lineSymbol(route.line)} railwayId={route.id} />
             <div className="toei-board-direction">
               <p>{lineName(route.line)}</p>
               <h3>

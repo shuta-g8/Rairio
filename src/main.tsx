@@ -11,6 +11,7 @@ import './hero.css';
 import './header.css';
 import './toei-board.css';
 import './journey.css';
+import './styles/toei/symbols.css';
 import App from './App';
 import { clearLegacyTransitData } from './lib/storage';
 

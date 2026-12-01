@@ -9,6 +9,7 @@ import {
 import { TOEI_TRANSFER_NAMES_EN, type ToeiContinuation } from '../lib/toei-map-labels';
 import { useToeiDiagramFit } from '../hooks/useToeiDiagramFit';
 import { englishDestination } from '../lib/destinations';
+import { ToeiSymbolArt, toeiLineIconCode } from './ToeiSymbolArt';
 
 export const ToeiStopDiagram = memo(function ToeiStopDiagram({
   stations,
@@ -62,11 +63,9 @@ export const ToeiStopDiagram = memo(function ToeiStopDiagram({
             {station.kind === 'current' && (
               <span className="toei-stop-current-background" aria-hidden="true" />
             )}
-            {station.kind === 'current' &&
-              index < stops.length - 1 &&
-              !(terminalVisible && index === stops.length - 2) && (
-                <span className="toei-stop-cut" aria-hidden="true" />
-              )}
+            {station.kind === 'current' && index < stops.length - 1 && (
+              <span className="toei-stop-cut" aria-hidden="true" />
+            )}
             <div className="toei-stop-label">
               <span className="toei-stop-name">
                 <span className="toei-stop-name-text">
@@ -94,7 +93,9 @@ export const ToeiStopDiagram = memo(function ToeiStopDiagram({
                         aria-hidden="true"
                         style={{ '--transfer-color': line.color } as CSSProperties}
                       >
-                        {line.code}
+                        <ToeiSymbolArt code={toeiLineIconCode(line.id, line.code)}>
+                          {line.code}
+                        </ToeiSymbolArt>
                       </span>
                       <span className="toei-transfer-name">
                         <span className="toei-transfer-name-text">
@@ -147,8 +148,10 @@ function ToeiStopCode({ code, current }: { code: string; current?: boolean }) {
   const [symbol, number] = code.split('-');
   return (
     <span className="toei-stop-code" aria-label={`駅番号 ${code}${current ? ' 現在駅' : ''}`}>
-      <span>{symbol}</span>
-      <b>{number}</b>
+      <ToeiSymbolArt code={code}>
+        <span>{symbol}</span>
+        <b>{number}</b>
+      </ToeiSymbolArt>
     </span>
   );
 }

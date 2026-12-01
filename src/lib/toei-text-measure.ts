@@ -44,6 +44,31 @@ function clearTextWidths() {
   textWidths.clear();
 }
 
+/** Visible text edges within a single line box, excluding the font's blank margins. */
+export function toeiTextInk(element: HTMLElement, text?: string) {
+  const style = getComputedStyle(element);
+  const height = parseFloat(style.height);
+  context ??= document.createElement('canvas').getContext('2d');
+  if (!context) return { top: 0, bottom: height };
+  context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const metrics = context.measureText(text ?? element.textContent ?? '');
+  const baseline = (height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
+  let ascent = metrics.actualBoundingBoxAscent;
+  let descent = metrics.actualBoundingBoxDescent;
+  if (text === undefined && element.childElementCount) {
+    // Smaller kana suffixes share the line's baseline with the main text.
+    ascent = 0;
+    descent = 0;
+    for (const run of readToeiTextLines(element)[0]) {
+      context.font = `${run.style} ${run.weight} ${run.size} ${run.family}`;
+      const ink = context.measureText(run.text);
+      ascent = Math.max(ascent, ink.actualBoundingBoxAscent);
+      descent = Math.max(descent, ink.actualBoundingBoxDescent);
+    }
+  }
+  return { top: baseline - ascent, bottom: baseline + descent };
+}
+
 export function resetToeiText(element: HTMLElement) {
   element.removeAttribute('data-toei-width');
   element.style.removeProperty('width');

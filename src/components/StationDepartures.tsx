@@ -85,12 +85,13 @@ export function StationDepartures({
     return () => observer.disconnect();
   }, [loading, error]);
   const lines = useMemo(() => {
-    const colors = new Map<string, string>();
+    const linesByName = new Map<string, { color: string; railwayId: string }>();
     for (const route of data?.routes || []) {
       const name = lineName(route.line);
-      if (!colors.has(name)) colors.set(name, route.color);
+      if (!linesByName.has(name))
+        linesByName.set(name, { color: route.color, railwayId: route.id });
     }
-    return [...colors].map(([name, color]) => ({ name, color, symbol: lineSymbol(name) }));
+    return [...linesByName].map(([name, line]) => ({ name, ...line, symbol: lineSymbol(name) }));
   }, [data]);
   const routes = useMemo(
     () =>
@@ -148,7 +149,7 @@ export function StationDepartures({
             >
               全路線<span className="line-filter-count">{lines.length}</span>
             </button>
-            {lines.map(({ name: line, color, symbol }) => (
+            {lines.map(({ name: line, color, symbol, railwayId }) => (
               <button
                 key={line}
                 className={filter === line ? 'selected' : ''}
@@ -156,7 +157,7 @@ export function StationDepartures({
                 onClick={() => onFilter(line)}
               >
                 <span aria-hidden="true">
-                  <RailMark color={color} symbol={symbol} />
+                  <RailMark color={color} symbol={symbol} railwayId={railwayId} />
                 </span>
                 {line.replace(/^都営/, '')}
               </button>
@@ -218,20 +219,27 @@ export function StationDepartures({
       )}
 
       <p className="schedule-note">
-        {departurePolicy === 'hybrid'
-          ? '接近案内と列車の切替は実測に基づく時間の目安です。列車を照合できた新しい位置情報で補正しますが、実際の到着・発車を保証しません。'
-          : '接近案内は、列車を照合できた最新の位置情報を優先し、取得できない場合は時刻表を目安に表示します。'}
-        <br />
+        {departurePolicy === 'hybrid' ? (
+          <>
+            接近案内と列車の切替は実測に基づく時間の目安です。
+            <br />
+            列車を照合できた新しい位置情報で補正しますが、実際の到着・発車を保証しません。
+          </>
+        ) : (
+          '接近案内は、列車を照合できた最新の位置情報を優先し、取得できない場合は時刻表を目安に表示します。'
+        )}
         {gtfsVisible && (
           <>
-            浅草線のGTFS版では、走行中の列車を時刻表と照合できたときに種別・接近案内を表示します。
             <br />
+            浅草線のGTFS版では、走行中の列車を時刻表と照合できたときに種別・接近案内を表示します。
           </>
         )}
-        発車時刻・カウントダウンは時刻表に基づく目安で、
-        {departurePolicy === 'hybrid'
-          ? '案内の補正後も表示時刻自体は変更しません。'
-          : '遅延補正は行いません。'}
+        {departurePolicy === 'legacy' && (
+          <>
+            <br />
+            発車時刻・カウントダウンは時刻表に基づく目安で、遅延補正は行いません。
+          </>
+        )}
       </p>
       {data && (
         <div className="source-line">

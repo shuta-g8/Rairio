@@ -27,12 +27,11 @@ export function useToeiBoardCycle({
   priorityKey?: string;
   fixedNoticeAvailable?: boolean;
 }) {
-  const showTrainPanels = available && !(attention && possibleDelay);
   const showFixedNotice = fixedNoticeAvailable && !attention && !priorityKey;
   const [slot, setSlot] = useState<{ step: Step; since: number; extraScroll: boolean }>(() => ({
     step: 'diagram',
     since: now.getTime(),
-    extraScroll: !showTrainPanels && showFixedNotice && Math.random() < SECOND_SCROLL_CHANCE,
+    extraScroll: !available && showFixedNotice && Math.random() < SECOND_SCROLL_CHANCE,
   }));
   const [page, setPage] = useState(0);
   const [messageIndex, setMessageIndex] = useState(0);
@@ -45,16 +44,15 @@ export function useToeiBoardCycle({
   const previousAttention = useRef(attention);
   const latestPosition = useRef(positionAvailable);
   latestPosition.current = positionAvailable;
-  const alternatives = useRef({ showTrainPanels, showFixedNotice });
-  alternatives.current = { showTrainPanels, showFixedNotice };
+  const alternatives = useRef({ available, showFixedNotice });
+  alternatives.current = { available, showFixedNotice };
   const { step } = slot;
   const showingPosition = step === 'opening-position' || step === 'position';
   const showingFixedNotice = step === 'fixed-notice' || step === 'fixed-notice-after-position';
-  const interrupted = attention && !possibleDelay;
   const kind: Panel =
     showingFixedNotice && showFixedNotice
       ? 'fixed-notice'
-      : !showTrainPanels
+      : !available
         ? 'information'
         : step === 'diagram'
           ? 'diagram'
@@ -62,42 +60,42 @@ export function useToeiBoardCycle({
             ? 'position'
             : 'information';
   const show = useCallback((step: Step, secondScroll = false) => {
-    const { showTrainPanels, showFixedNotice } = alternatives.current;
+    const { available, showFixedNotice } = alternatives.current;
     const startsScroll =
       step === 'information' ||
       step === 'information-after-position' ||
-      (step === 'diagram' && !showTrainPanels);
+      (step === 'diagram' && !available);
     setSlot({
       step,
       since: Date.now(),
       extraScroll:
         !secondScroll &&
         startsScroll &&
-        (showTrainPanels || showFixedNotice) &&
+        (available || showFixedNotice) &&
         Math.random() < SECOND_SCROLL_CHANCE,
     });
   }, []);
   const continueAfterInformation = useCallback(
     (afterPosition: boolean) => {
-      if (!showTrainPanels) show('information');
+      if (!available) show('information');
       else show(!afterPosition && latestPosition.current ? 'position' : 'diagram');
     },
-    [showTrainPanels, show],
+    [available, show],
   );
   const completeInformation = useCallback(() => {
-    if (interrupted || focused || kind !== 'information') return;
+    if (attention || focused || kind !== 'information') return;
     opening.current = false;
     setMessageIndex((index) => index + 1);
-    if (slot.extraScroll && (showTrainPanels || showFixedNotice)) show(step, true);
+    if (slot.extraScroll && (available || showFixedNotice)) show(step, true);
     else if (showFixedNotice)
       show(step === 'information-after-position' ? 'fixed-notice-after-position' : 'fixed-notice');
     else continueAfterInformation(step !== 'information');
   }, [
-    interrupted,
+    attention,
     focused,
     kind,
     slot.extraScroll,
-    showTrainPanels,
+    available,
     showFixedNotice,
     step,
     show,
@@ -119,15 +117,12 @@ export function useToeiBoardCycle({
     previousAttention.current = attention;
     if (approachEnded) {
       setPage(0);
-      if (!possibleDelay) {
-        show('diagram');
-        return;
-      }
+      show(possibleDelay ? 'information' : 'diagram');
+      return;
     }
     if (attention || possibleDelay || !available) opening.current = false;
     if (attention) {
-      if (interrupted) setFocused(false);
-      else if (step === 'diagram' || showingPosition || showingFixedNotice) show('information');
+      setFocused(false);
       return;
     }
     if (showingFixedNotice && !showFixedNotice) {
@@ -141,7 +136,6 @@ export function useToeiBoardCycle({
     }
   }, [
     attention,
-    interrupted,
     possibleDelay,
     available,
     positionAvailable,
@@ -154,7 +148,7 @@ export function useToeiBoardCycle({
     continueAfterInformation,
   ]);
 
-  const timed = !interrupted && !focused && (kind !== 'information' || reduced);
+  const timed = !attention && !focused && (kind !== 'information' || reduced);
   useEffect(() => {
     if (!timed) return;
     const seconds = kind === 'fixed-notice' ? FIXED_NOTICE_SECONDS : DISPLAY_SECONDS;

@@ -100,21 +100,44 @@
   white-space: nowrap;
 }
 .toei-board-trains {
+  --toei-trains-inset: 1cqw;
   display: grid;
   grid-template-rows: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
   height: 100%;
   min-height: 0;
-  padding: 0.15cqw 1cqw;
+  padding: 0.15cqw var(--toei-trains-inset);
+}
+.toei-board-trains:has(> .toei-board-notice-attention) {
+  position: relative;
+}
+.toei-board-trains:has(> .toei-board-notice-attention)::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  grid-row: 2 / 3;
+  inset: 0 0 auto;
+  border-top: 1px solid #ffffff40;
+  pointer-events: none;
 }
 .route-card.toei-board .departure-row,
 .route-card.toei-board .departure-row.first {
-  --toei-japanese-column: 35%;
-  --toei-translation-column: 21%;
+  --toei-rank-share: 8.5;
+  --toei-type-share: 11.5;
+  --toei-type-margin-start: -1.85cqw;
+  --toei-japanese-share: 35;
+  --toei-translation-share: 21;
+  --toei-heading-share: var(--toei-japanese-share);
+  --toei-center-offset: calc(
+    var(--toei-rank-share) + var(--toei-type-share) + var(--toei-japanese-share) -
+      var(--toei-destination-seam, 50)
+  );
   display: grid;
   /* The train-type track is an estimate based on the photographed layout. */
   grid-template-columns:
-    [rank] 8.5% [type] 11.5% [japanese] var(--toei-japanese-column)
-    [translation] var(--toei-translation-column) [time] 16% [cars] 8% [end];
+    [rank] calc(1% * var(--toei-rank-share)) [type] calc(1% * var(--toei-type-share))
+    [japanese] calc(1% * var(--toei-japanese-share))
+    [translation] calc(1% * var(--toei-translation-share)) [time] 16% [cars] 8%
+    [notes] calc(1% * var(--toei-note-share, 0)) [end];
   gap: 0;
   min-height: 0;
   padding: 0.1cqw 0;
@@ -136,10 +159,24 @@
   --toei-type-height: 4.6cqw;
 }
 .route-card.toei-board[data-railway='Oedo'] .departure-row {
-  --toei-japanese-column: 36.5%;
-  --toei-translation-column: 19.5%;
+  --toei-japanese-share: 36.5;
+  --toei-translation-share: 19.5;
+  --toei-heading-share: calc(var(--toei-type-share) + var(--toei-japanese-share));
+  --toei-center-offset: 0;
+}
+.route-card.toei-board[data-railway='Mita'] .departure-row {
+  --toei-destination-seam: 51;
+}
+.route-card.toei-board[data-railway='Shinjuku'] .departure-row {
+  --toei-note-share: 12;
+  --toei-translation-width-reduction: 2;
+  --toei-translation-share: calc(
+    21 - var(--toei-note-share) - var(--toei-translation-width-reduction)
+  );
+  --toei-destination-seam: 47;
 }
 .route-card.toei-board .departure-type {
+  position: relative;
   display: grid;
   grid-column: rank / japanese;
   grid-template-columns: subgrid;
@@ -151,6 +188,8 @@
 }
 .route-card.toei-board .departure-rank,
 .route-card.toei-board .first .departure-rank {
+  /* Center the label between the board edge and the start of the type badge. */
+  --toei-rank-inline-shift: calc((var(--toei-trains-inset) - var(--toei-type-margin-start)) / 2);
   display: flex;
   grid-column: rank / type;
   flex-direction: column;
@@ -158,6 +197,7 @@
   justify-content: center;
   gap: 0.25cqw;
   align-self: center;
+  margin-inline: calc(-1 * var(--toei-rank-inline-shift)) var(--toei-rank-inline-shift);
   font-size: 1.9cqw;
   font-family: var(--font-bold);
   line-height: 1.25;
@@ -165,6 +205,27 @@
 }
 .toei-board .departure-rank > span:first-child {
   display: block;
+}
+.toei-rank-main,
+.toei-rank-reading {
+  width: max-content;
+  transform: translateY(var(--toei-rank-shift, 0px)) scaleX(var(--toei-rank-width, 1));
+  white-space: nowrap;
+}
+.toei-board .departure-type:not(:has(> .train-type)) .departure-rank {
+  height: var(--toei-type-height);
+}
+.toei-rank-main {
+  font-size: 2.6cqw;
+}
+.toei-board .second .toei-rank-main {
+  font-size: 2.25cqw;
+}
+.toei-rank-reading {
+  font-size: 1.35cqw;
+}
+.toei-board .second .toei-rank-reading {
+  font-size: 1.25cqw;
 }
 .toei-rank-translation {
   display: flex;
@@ -183,6 +244,10 @@
 .toei-rank-translation[lang='zh-Hans'] {
   font-family: var(--font-board);
 }
+.toei-board .first .departure-type:not(:has(> .train-type)) .toei-rank-translation {
+  height: 1.32cqw;
+  align-items: flex-end;
+}
 .route-card.toei-board .train-type,
 .route-card.toei-board .first .train-type {
   display: flex;
@@ -191,7 +256,7 @@
   justify-content: center;
   min-width: 0;
   min-height: var(--toei-type-height, 5.6cqw);
-  margin-inline: 0.25cqw;
+  margin-inline: var(--toei-type-margin-start) calc(0.5cqw - var(--toei-type-margin-start));
   padding: 0.4cqw;
   border: 0.3cqw solid #fff;
   border-radius: 0;
@@ -199,12 +264,35 @@
   line-height: 1.15;
   text-align: center;
 }
+.route-card.toei-board
+  .first:has(.toei-station-number:not([data-symbol='SO'], [data-symbol='MG'], [data-symbol='SH'])) {
+  --toei-type-icon-rim: 0.1cqw;
+}
+.route-card.toei-board .first:has(.toei-station-number > .toei-symbol-art) {
+  --toei-type-icon-rim: calc(var(--toei-number-size) * 2 / 80);
+}
+.route-card.toei-board .first .train-type {
+  height: calc(var(--toei-number-size) + 0.7cqw + 2 * var(--toei-type-icon-rim, 0cqw));
+  min-height: 0;
+}
 .toei-destination {
   display: grid;
   grid-column: japanese / time;
   grid-template-columns: subgrid;
   align-items: center;
   overflow: hidden;
+}
+.toei-destination:not(.toei-special-destination) {
+  /* Percentages use the destination grid area. Leave space for the rank and type in the heading. */
+  --toei-heading-inset: max(
+    0px,
+    100% * var(--toei-center-offset) / var(--toei-heading-share) - 2.55cqw
+  );
+  position: relative;
+  overflow: visible clip;
+  inset-inline-end: calc(
+    100% * var(--toei-center-offset) / (var(--toei-heading-share) + var(--toei-translation-share))
+  );
 }
 .route-card.toei-board[data-railway='Oedo'] .toei-destination {
   grid-column: type / time;
@@ -218,11 +306,33 @@
   gap: 0.35cqw;
   overflow: hidden;
 }
+.toei-destination:not(.toei-special-destination) > .toei-destination-side {
+  --toei-translation-box-share: calc(
+    var(--toei-heading-share) - var(--toei-translation-width-reduction, 0)
+  );
+  /* Reserve the area over the clock as padding. */
+  inline-size: calc(100% * var(--toei-translation-box-share) / var(--toei-translation-share));
+  padding-inline-end: calc(
+    0.5cqw + 100% *
+      (
+        var(--toei-translation-box-share) - var(--toei-reading-share, var(--toei-translation-share))
+      ) /
+      var(--toei-translation-share)
+  );
+  pointer-events: none;
+}
+.toei-destination-side:has(> [data-lines='1']),
+.toei-board[data-railway='Shinjuku'] .toei-destination-side {
+  --toei-reading-share: calc(var(--toei-translation-share) + var(--toei-center-offset));
+}
+.toei-destination-side > * {
+  pointer-events: auto;
+}
 .toei-train-type-content {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.3cqw;
+  gap: 0.15cqw;
   width: 100%;
   min-width: 0;
 }
@@ -265,6 +375,29 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.toei-train-type-content[data-layout='stacked'] .toei-type-name:not([data-spacing='even']) {
+  display: flex;
+  justify-content: center;
+}
+.toei-train-type-content[data-layout='stacked']
+  .toei-type-name:not([data-spacing='even'])
+  > .toei-fit-text {
+  flex: none;
+  width: max-content;
+  transform-origin: center;
+}
+.toei-type-name[data-spacing='even'] {
+  width: 100%;
+}
+.toei-type-name[data-spacing='even'] > .toei-fit-text {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  width: 100%;
+}
+.toei-type-name[data-spacing='even'] > .toei-fit-text > span {
+  flex: none;
+}
 .toei-type-prefix {
   display: inline-block;
   vertical-align: top;
@@ -272,22 +405,33 @@
   font-size: 0.55em;
 }
 .toei-type-translation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   align-self: center;
   overflow: hidden;
   color: #fff;
   font-family: var(--font-regular);
-  font-size: 1.1cqw;
+  font-size: 1.25cqw;
   font-weight: 400;
-  line-height: 1.3;
+  line-height: 1.24;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .toei-type-translation > .toei-fit-text {
   display: block;
+  width: max-content;
+  transform-origin: center;
 }
 .toei-type-translation[lang='zh-Hans'],
 .toei-type-translation[lang='ko'] {
   font-family: var(--font-board);
+}
+.toei-train-type-content[data-layout='stacked'] :is(.toei-type-heading, .toei-type-translation) {
+  line-height: 1.02;
+}
+.toei-train-type-content[data-layout='stacked'] :is(.toei-type-name, .toei-type-translation) {
+  overflow: clip visible;
 }
 .route-card.toei-board .departure-row[data-flip] {
   backface-visibility: hidden;
@@ -332,24 +476,25 @@
   justify-content: center;
   gap: 0.45cqw;
   min-width: 0;
-  padding-inline: 0.45cqw;
+  padding-inline: calc(0.45cqw + var(--toei-heading-inset, 0px)) 0.45cqw;
 }
 .route-card.toei-board[data-railway='Oedo'] .toei-destination-heading {
   grid-column: type / translation;
 }
 .toei-destination-heading[data-terminal]:has(.toei-station-number) {
-  --toei-terminal-number-share: 20%;
+  --toei-terminal-number-position: calc(10% + var(--toei-heading-inset, 0px));
   position: relative;
-  padding-inline-start: calc(var(--toei-terminal-number-share) + 0.45cqw);
+  padding-inline-start: calc(
+    var(--toei-terminal-number-position) + var(--toei-number-size, 4.3cqw) / 2 + 0.43cqw
+  );
 }
 .toei-destination[data-line-via] .toei-destination-heading {
   align-items: center;
-  --toei-terminal-number-share: calc(var(--toei-number-size, 4.3cqw) + 0.9cqw);
 }
 .toei-destination-heading[data-terminal] .toei-station-number {
   position: absolute;
   top: 50%;
-  left: calc(var(--toei-terminal-number-share) / 2);
+  inset-inline-start: var(--toei-terminal-number-position);
   margin: 0;
   transform: translate(-50%, -50%);
 }
@@ -361,6 +506,10 @@
   gap: 0.35cqw;
 }
 .toei-station-number {
+  --toei-badge-ring-color: var(--line-color);
+  --toei-badge-ring-width: 0.32cqw;
+  --toei-badge-rim-width: 0.1cqw;
+  position: relative;
   display: grid;
   place-items: center;
   align-self: center;
@@ -384,6 +533,7 @@
   font-size: 1.6cqw;
 }
 .toei-station-number[data-symbol] {
+  --toei-badge-ring-color: var(--toei-badge-color, var(--line-color));
   border-color: var(--toei-badge-color);
   color: var(--toei-badge-ink, var(--toei-badge-color));
   font-size: calc(var(--toei-number-size, 4.3cqw) * 0.27);
@@ -503,10 +653,16 @@
   min-height: 4.8cqw;
   gap: 0.2cqw;
   color: #fff;
-  font-size: 1.8cqw;
-  line-height: 1.3;
+  font-size: calc(2.1cqw * var(--toei-single-line-scale, 1));
+  line-height: 1.14; /* Two lines fit in the 4.8cqw translation block. */
   letter-spacing: 0.02em;
   text-align: left;
+}
+.toei-destination-translations[data-lines='1'] {
+  --toei-single-line-scale: 1.24;
+}
+.toei-board .second .toei-destination-translations[data-lines='1'] {
+  --toei-single-line-scale: 1.1;
 }
 .toei-destination-translations > span > span {
   display: block;
@@ -520,11 +676,21 @@
   transform: scaleX(var(--toei-text-scale, 1));
   transform-origin: left center;
 }
+.toei-destination-side:has(> [data-lines='2']),
+.toei-destination-translations[data-lines='2'] {
+  overflow: clip visible;
+}
+.toei-destination-translations[data-lines='2'] > span {
+  transform: translateY(var(--toei-two-line-shift, 0px))
+    scale(var(--toei-text-scale, 1), var(--toei-two-line-scale, 1));
+}
 .toei-destination-translations > span > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.toei-destination-translations > [lang='en'],
+.toei-destination-translations > [lang='en'] {
+  font-size: calc(1.85cqw * var(--toei-single-line-scale, 1));
+}
 .toei-special-destination .toei-destination-translations > span > [lang='en'] {
   font-size: 1.6cqw;
 }
@@ -540,11 +706,8 @@
 }
 .route-card.toei-board .toei-special-destination .destination-name {
   color: inherit;
-  font-weight: var(--toei-special-name-weight, 700);
+  font-weight: 700;
   text-shadow: none;
-}
-.departure-row[data-special-kind='terminates'] .toei-special-destination {
-  --toei-special-name-weight: 400;
 }
 .departure-row[data-special-kind='pass'] .toei-special-destination .toei-fit-text {
   display: inline-flex;
@@ -552,6 +715,8 @@
 }
 .toei-special-destination .toei-destination-translations {
   color: inherit;
+  font-size: 1.8cqw;
+  line-height: 1.3;
 }
 .toei-special-destination .toei-special-secondary-languages {
   display: flex;
@@ -579,32 +744,71 @@
   text-shadow: 0 0 3px #ffffff55;
 }
 .toei-car-count {
-  display: flex;
-  grid-column: cars / end;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.2cqw;
+  display: grid;
+  position: relative;
+  /* Align the glyph tops of the smaller car count and the clock. */
+  inset-block-start: calc(var(--toei-time-size, 4cqw) * 0.0675);
+  grid-column: cars / notes;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: 55% 45%;
+  align-self: center;
+  height: calc(var(--toei-time-size, 4cqw) * 0.94);
   min-width: 0;
   color: #fff;
+  line-height: 1;
   white-space: nowrap;
 }
-.toei-car-count > strong {
-  font-family: var(--font-bold);
-  font-size: 3.1cqw;
-  line-height: 1;
+.toei-car-number,
+.toei-car-unit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+}
+.toei-car-number {
+  grid-area: 1 / 1;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: unsafe center;
 }
 .toei-car-unit {
-  position: relative;
-  font-size: 1.8cqw;
-  line-height: 1.2;
+  grid-area: 1 / 2 / -1;
+  grid-template-rows: subgrid;
+  font-size: calc(var(--toei-time-size, 4cqw) * 0.46);
+}
+.toei-car-number > strong,
+.toei-car-unit > * {
+  width: max-content;
+  transform: scaleX(var(--toei-car-text-scale, 1));
+}
+.toei-car-number > strong {
+  justify-self: end;
+  transform-origin: right center;
+  font-family: var(--font-bold);
+  font-size: calc(var(--toei-time-size, 4cqw) * 0.67);
 }
 .toei-car-unit small {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: 0.15cqw;
+  align-self: start;
   font-family: var(--font-board);
-  font-size: 1cqw;
+  font-size: calc(var(--toei-time-size, 4cqw) * 0.33);
+}
+.toei-row-note {
+  display: grid;
+  grid-column: notes / end;
+  justify-items: start;
+  min-width: 0;
+  padding-inline: 0.6cqw;
+  overflow: clip;
+  color: #fff;
+  font-family: var(--font-regular);
+  font-size: 1.85cqw;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.toei-board .second .toei-row-note {
+  font-size: 1.55cqw;
+}
+.toei-row-note > .toei-fit-text {
+  display: block;
+  width: max-content;
 }
 .route-card.toei-board .next-day {
   padding: 0;
@@ -658,6 +862,7 @@
   grid-row: 2 / -1;
   margin-inline: -1cqw;
   margin-bottom: -0.15cqw;
+  border-top: 0;
   background: #e69a09;
   color: #fff;
   animation: toei-attention-background 2.6s ease-in-out infinite;
@@ -684,39 +889,19 @@
   border: 1px solid #fff;
   border-radius: 1.2cqw;
 }
-.toei-board-information + .toei-board-notice-attention {
-  grid-row: 3;
-}
 .toei-board-notice-attention[data-compact] {
   grid-row: 2;
-}
-:is(
-  .toei-board-information + .toei-board-notice-attention,
-  .toei-board-notice-attention[data-compact]
-) {
   padding-block: 0;
 }
-:is(
-    .toei-board-information + .toei-board-notice-attention,
-    .toei-board-notice-attention[data-compact]
-  )
-  > svg {
+.toei-board-notice-attention[data-compact] > svg {
   width: 3.9cqw;
   height: 3.9cqw;
   border-radius: 0.6cqw;
 }
-:is(
-    .toei-board-information + .toei-board-notice-attention,
-    .toei-board-notice-attention[data-compact]
-  )
-  p {
+.toei-board-notice-attention[data-compact] p {
   font-size: 2.2cqw;
 }
-:is(
-    .toei-board-information + .toei-board-notice-attention,
-    .toei-board-notice-attention[data-compact]
-  )
-  :is(small, .toei-board-notice-languages) {
+.toei-board-notice-attention[data-compact] :is(small, .toei-board-notice-languages) {
   margin-top: 0;
   font-size: 1.3cqw;
   line-height: 1.1;

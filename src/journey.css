@@ -176,30 +176,6 @@
 .journey-results {
   margin-top: 0;
 }
-.journey-fare-comparison {
-  width: 100%;
-  border-collapse: collapse;
-  margin-block: 1rem;
-}
-.journey-fare-comparison caption {
-  text-align: start;
-  font-weight: 700;
-  padding-bottom: 0.5rem;
-}
-.journey-fare-comparison th,
-.journey-fare-comparison td {
-  text-align: start;
-  padding: 0.4rem;
-  border-bottom: 1px solid var(--app-border);
-}
-.journey-fare-comparison th[scope='row'] {
-  overflow-wrap: anywhere;
-  font-weight: 400;
-}
-.journey-fare-comparison td {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
 .journey-back {
   display: inline-flex;
   align-items: center;

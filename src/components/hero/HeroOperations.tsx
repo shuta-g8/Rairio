@@ -61,7 +61,11 @@ export const HeroOperations = memo(function HeroOperations({
               style={{ '--company-index': index } as CSSProperties}
             >
               <span className="hero-rail-icon" aria-hidden="true">
-                <RailMark color={appearance.color} symbol={appearance.code} />
+                <RailMark
+                  color={appearance.color}
+                  symbol={appearance.code}
+                  railwayId={appearance.id}
+                />
               </span>
               <span className="hero-line-name">{company}</span>
               <StatusBadge state={state}>{COMPANY_STATUS[state]}</StatusBadge>

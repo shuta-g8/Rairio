@@ -11,6 +11,33 @@ export interface ToeiLastTrainMessage {
   translations: Partial<Record<ToeiDisplayLanguage, string>> & { ja: string };
 }
 
+const ASAKUSA_THROUGH_BOUNDARIES: Readonly<Partial<Record<string, string>>> = {
+  'Toei.Asakusa.Northbound': '押上',
+  'Toei.Asakusa.Southbound': '泉岳寺',
+};
+
+/** The Asakusa Line does not describe its through partner's stops here. */
+export function toeiSubwayLocalMessage(
+  route: Route,
+  guide: ToeiStopGuide | undefined,
+): ToeiInformationMessage | undefined {
+  const boundary = ASAKUSA_THROUGH_BOUNDARIES[route.id];
+  if (!boundary || !guide?.through) return;
+  const remaining = guide.stations.slice(1);
+  if (remaining.at(-1)?.name !== boundary || remaining.some((station) => station.kind !== 'stop'))
+    return;
+  return {
+    id: 'subway-local',
+    segments: [
+      { text: '地下鉄線内', tone: 'orange' },
+      { text: boundary, tone: 'white' },
+      { text: 'まで', tone: 'orange' },
+      { text: '各駅', tone: 'white' },
+      { text: 'にとまります。', tone: 'orange' },
+    ],
+  };
+}
+
 export function toeiStopListMessage(
   guide: ToeiStopGuide | undefined,
 ): ToeiInformationMessage | undefined {

@@ -11,7 +11,7 @@ export function StationResultLines({
         <span className="station-result-line" key={line.id}>
           {line.symbol && (
             <span aria-hidden="true">
-              <RailMark color={line.symbol.color} symbol={line.symbol.code} />
+              <RailMark color={line.symbol.color} symbol={line.symbol.code} railwayId={line.id} />
             </span>
           )}
           <span>{line.name}</span>

@@ -10,7 +10,11 @@ export function JourneyLineMark({ id, color }: { id: string; color?: string }) {
   const symbol = journeyLineSymbol(id);
   return (
     <span aria-hidden="true">
-      <RailMark color={symbol?.color ?? color ?? '#687582'} symbol={symbol?.code ?? ''} />
+      <RailMark
+        color={symbol?.color ?? color ?? '#687582'}
+        symbol={symbol?.code ?? ''}
+        railwayId={id}
+      />
     </span>
   );
 }

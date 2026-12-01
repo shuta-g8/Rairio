@@ -47,13 +47,28 @@ export function useToeiTrainTypeFit(
     const root = ref.current!;
     const heading = root.querySelector<HTMLElement>('.toei-type-heading')!;
     const name = root.querySelector<HTMLElement>('.toei-type-name')!;
+    const nameText = name.querySelector<HTMLElement>('.toei-fit-text')!;
     const icon = root.querySelector<SVGSVGElement>('.toei-type-airplane');
     const translation = root.querySelector<HTMLElement>('.toei-type-translation');
     const fit = () => {
       // CSS layout widths remain stable while the departure row rotates.
-      const iconWidth = icon ? parseFloat(getComputedStyle(icon).width) || 0 : 0;
-      const gap = icon ? parseFloat(getComputedStyle(heading).columnGap) || 0 : 0;
-      fitTrainTypeText(name, Math.max(0, heading.clientWidth - iconWidth - gap));
+      nameText.style.removeProperty('width');
+      if (name.dataset.spacing === 'even') {
+        resetToeiText(name);
+        const available = parseFloat(getComputedStyle(heading).width);
+        const occupied = [...nameText.children].reduce(
+          (width, part) => width + parseFloat(getComputedStyle(part).width),
+          0,
+        );
+        if (occupied > available) {
+          nameText.style.width = `${occupied}px`;
+          name.style.setProperty('--toei-text-scale', String(available / occupied));
+        }
+      } else {
+        const iconWidth = icon ? parseFloat(getComputedStyle(icon).width) || 0 : 0;
+        const gap = icon ? parseFloat(getComputedStyle(heading).columnGap) || 0 : 0;
+        fitTrainTypeText(name, Math.max(0, heading.clientWidth - iconWidth - gap));
+      }
       if (translation) {
         fitTrainTypeText(translation, translation.parentElement!.clientWidth, true);
       }

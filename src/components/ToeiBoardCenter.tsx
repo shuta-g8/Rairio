@@ -11,7 +11,11 @@ import type { ToeiObservedPosition } from '../lib/toei-position';
 import { ToeiPositionIndicator } from './ToeiPositionIndicator';
 import { toeiDiagramDirection } from '../lib/toei-diagram';
 import { ToeiArrivalNotice } from './ToeiArrivalNotice';
-import { toeiLastTrainMessage, toeiStopListMessage } from '../lib/toei-train-notices';
+import {
+  toeiLastTrainMessage,
+  toeiStopListMessage,
+  toeiSubwayLocalMessage,
+} from '../lib/toei-train-notices';
 import { toeiWaitingNotice } from '../lib/toei-waiting-notices';
 import { toeiDisplayLanguage } from '../lib/toei-language';
 
@@ -58,6 +62,7 @@ export const ToeiBoardCenter = memo(function ToeiBoardCenter({
     : [
         toeiWaitingNotice(route, train, now),
         guide && toeiLastTrainMessage(route, train, now),
+        toeiSubwayLocalMessage(route, guide),
       ].filter((notice) => notice !== undefined);
   const priorityKey =
     disruption || possibleDelay
@@ -117,13 +122,7 @@ export const ToeiBoardCenter = memo(function ToeiBoardCenter({
         {nextRow}
       </>
     );
-  if (attention)
-    return (
-      <>
-        {possibleDelay && information}
-        <ToeiArrivalNotice />
-      </>
-    );
+  if (attention) return <ToeiArrivalNotice />;
   if (kind === 'fixed-notice' && fixedNoticeStartedAt !== undefined && fixedNotices.length) {
     const notice = fixedNotices[fixedNoticeIndex % fixedNotices.length];
     const requested = toeiDisplayLanguage(

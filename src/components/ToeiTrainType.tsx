@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { toeiDisplayLanguage } from '../lib/toei-language';
 import { toeiTrainTypeDisplay } from '../lib/toei-train-type';
 import { useToeiTrainTypeFit } from '../hooks/useToeiTrainTypeFit';
@@ -17,6 +18,10 @@ export function ToeiTrainType({
   const language = toeiDisplayLanguage(now);
   const display = toeiTrainTypeDisplay(type, railwayId, language, secondary);
   const ref = useToeiTrainTypeFit(type, language, railwayId, secondary);
+  const characters =
+    !secondary && !display.prefix && /^\p{Script=Han}(?: \p{Script=Han}){1,2}$/u.test(display.name)
+      ? display.name.split(' ')
+      : undefined;
   return (
     <span
       ref={ref}
@@ -24,11 +29,19 @@ export function ToeiTrainType({
       data-layout={secondary ? 'side' : 'stacked'}
     >
       <span className="toei-type-heading" lang="ja">
-        {display.airplane && <AirportFlightIcon />}
-        <span className="toei-type-name">
+        {display.airplane && !characters && <AirportFlightIcon />}
+        <span className="toei-type-name" data-spacing={characters ? 'even' : undefined}>
           <span className="toei-fit-text">
             {display.prefix && <span className="toei-type-prefix">{display.prefix}</span>}
-            {display.name}
+            {display.airplane && characters && <AirportFlightIcon />}
+            {characters
+              ? characters.map((character, index) => (
+                  <Fragment key={index}>
+                    {index > 0 && ' '}
+                    <span>{character}</span>
+                  </Fragment>
+                ))
+              : display.name}
           </span>
         </span>
       </span>

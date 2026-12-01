@@ -60,7 +60,7 @@ export const TimetableContent = memo(function TimetableContent({
   return (
     <>
       <div className="timetable-summary">
-        <RailMark color={route.color} symbol={lineSymbol(route.line)} />
+        <RailMark color={route.color} symbol={lineSymbol(route.line)} railwayId={route.id} />
         <div>
           <strong>{lineName(route.line)}</strong>
           <p>{route.direction}方面</p>

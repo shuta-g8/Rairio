@@ -1,7 +1,16 @@
 import type { CSSProperties } from 'react';
 import { TrainIcon } from '@phosphor-icons/react/dist/csr/Train';
+import { ToeiSymbolArt, toeiLineIconCode } from './ToeiSymbolArt';
 
-export function RailMark({ color, symbol }: { color: string; symbol: string }) {
+export function RailMark({
+  color,
+  symbol,
+  railwayId,
+}: {
+  color: string;
+  symbol: string;
+  railwayId?: string;
+}) {
   return (
     <span
       className="rail-mark"
@@ -12,7 +21,9 @@ export function RailMark({ color, symbol }: { color: string; symbol: string }) {
         } as CSSProperties
       }
     >
-      {symbol || <TrainIcon size="70%" aria-hidden="true" />}
+      <ToeiSymbolArt code={toeiLineIconCode(railwayId, symbol)}>
+        {symbol || <TrainIcon size="70%" aria-hidden="true" />}
+      </ToeiSymbolArt>
     </span>
   );
 }

@@ -5,6 +5,7 @@ import {
   TIMETABLE_SOURCE,
   STATION_INFO_SOURCE,
   STATION_BASICS_SOURCE,
+  TOEI_SYMBOLS_SOURCE,
   OPERATIONS_CATALOG,
 } from '../shared/transit-source.ts';
 import { TRAIN_POSITIONS_CATALOG } from '../shared/train-positions.ts';
@@ -96,6 +97,9 @@ const dataNotices = [
   'Train timetables: https://ckan.odpt.org/dataset/r_train_timetable-toei',
   `Station information and coordinates: ${STATION_INFO_SOURCE}`,
   `Station basics: ${STATION_BASICS_SOURCE}`,
+  `Subway line and station icons: ${TOEI_SYMBOLS_SOURCE}`,
+  'Icon provider: 東京都交通局 (Bureau of Transportation, Tokyo Metropolitan Government).',
+  'Rairio extracts and scales icons from the source PDF and packs them into a sprite with a white LCD rim.',
   `Train operations: ${OPERATIONS_CATALOG}`,
   `Train locations: ${TRAIN_POSITIONS_CATALOG}`,
   'Modifications by Rairio: select the four subway lines; merge line-specific station IDs;',

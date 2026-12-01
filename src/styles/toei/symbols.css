@@ -1,0 +1,91 @@
+/* Tokyo Metropolitan Government artwork via ODPT, CC BY 4.0.
+   Each column is a subway line, with the line symbol above its station numbers. */
+.toei-symbol-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.toei-symbol-art::before {
+  /* The 88px tile contains 4px of padding around the 80px artwork. The LCD
+     white rim and the artwork scale together as a single image. */
+  position: absolute;
+  inset: -5%;
+  content: '';
+  background: url('./symbols.webp') no-repeat var(--toei-symbol-x) var(--toei-symbol-y) / 400% 3900%;
+}
+
+.toei-symbol-art:not([data-code*='-'])::before {
+  inset: 0;
+  background-image: url('./line-symbols.webp');
+  background-size: 400% 100%;
+}
+
+.toei-symbol-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:is(
+  .rail-mark,
+  .directory-line-code,
+  .journey-station-number,
+  .toei-station-number,
+  .toei-stop-code,
+  .toei-transfer-symbol
+):has(> .toei-symbol-art[data-code]) {
+  border-width: 0;
+}
+
+.directory-station-code:has(> .toei-symbol-art) {
+  width: 24px;
+  height: 24px;
+}
+
+:is(.toei-station-number, .toei-stop-code):has(> .toei-symbol-art) {
+  background: transparent;
+  box-shadow: none;
+}
+
+:is(.toei-station-number, .toei-stop-code) > .toei-symbol-art {
+  overflow: visible;
+}
+
+/* Paint the coloured ring and white rim from one centre, even at fractional zoom. */
+:is(
+  .toei-station-number:not([data-symbol='SO'], [data-symbol='MG'], [data-symbol='SH']),
+  .toei-stop-code,
+  .toei-transfer-symbol[data-white-rim][data-shape='circle']
+):not(:has(> .toei-symbol-art)) {
+  isolation: isolate;
+  padding: var(--toei-badge-ring-width);
+  border: 0;
+  box-shadow: none;
+
+  &::before {
+    --rim-start: calc(100% - var(--toei-badge-rim-width));
+    --ring-start: calc(var(--rim-start) - var(--toei-badge-ring-width));
+    --rim-feather: min(0.25px, var(--toei-badge-rim-width) / 3);
+    --ring-feather: min(0.25px, var(--toei-badge-ring-width) / 3);
+    position: absolute;
+    z-index: -1;
+    inset: calc(-1 * var(--toei-badge-rim-width));
+    background: radial-gradient(
+      circle closest-side,
+      transparent calc(var(--ring-start) - var(--ring-feather)),
+      var(--toei-badge-ring-color) calc(var(--ring-start) + var(--ring-feather)),
+      var(--toei-badge-ring-color) calc(var(--rim-start) - var(--rim-feather)),
+      #fff calc(var(--rim-start) + var(--rim-feather)),
+      #fff calc(100% - var(--rim-feather)),
+      transparent 100%
+    );
+    content: '';
+  }
+}

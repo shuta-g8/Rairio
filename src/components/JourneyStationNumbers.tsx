@@ -2,11 +2,13 @@ import type { CSSProperties } from 'react';
 import { findStation } from '../lib/stations';
 import { RAILWAY_SYMBOLS } from '../lib/railway-symbols';
 import { JOURNEY_LINES, type JourneyLine } from '../../shared/journey';
+import { ToeiSymbolArt } from './ToeiSymbolArt';
 
 export interface JourneyStopNumber {
   code: string;
   line: string;
   color?: string;
+  toei?: boolean;
 }
 
 export function JourneyStationNumbers({
@@ -25,11 +27,12 @@ export function JourneyStationNumbers({
       code: m.code,
       line: JOURNEY_LINES[m.railwayId as JourneyLine]?.name || m.railwayId,
       color: RAILWAY_SYMBOLS[`Toei.${m.railwayId}`]?.color,
+      toei: true,
     }));
   const numbers = new Map<string, JourneyStopNumber>();
   for (const number of [...localCodes, ...additional])
     if (!numbers.has(number.code)) numbers.set(number.code, number);
-  return [...numbers.values()].map(({ code, line, color }) => {
+  return [...numbers.values()].map(({ code, line, color, toei }) => {
     const [prefix, number] = code.split('-');
     return (
       <span
@@ -39,8 +42,10 @@ export function JourneyStationNumbers({
         aria-label={`${line} ${code}`}
         title={`${line} ${code}`}
       >
-        <span>{prefix}</span>
-        <span>{number}</span>
+        <ToeiSymbolArt code={toei ? code : undefined}>
+          <span>{prefix}</span>
+          <span>{number}</span>
+        </ToeiSymbolArt>
       </span>
     );
   });

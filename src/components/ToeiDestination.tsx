@@ -7,6 +7,7 @@ import {
   type ToeiDestinationTranslation,
 } from '../lib/toei-destination-text';
 import { useToeiTextFit } from '../hooks/useToeiTextFit';
+import { ToeiSymbolArt } from './ToeiSymbolArt';
 
 export const ToeiDestination = memo(function ToeiDestination({
   route,
@@ -73,10 +74,12 @@ function ToeiDestinationNumber({ code }: { code: string }) {
       role="img"
       aria-label={`駅番号 ${code}`}
     >
-      <span aria-hidden="true">
-        {symbol}
-        <b>{number}</b>
-      </span>
+      <ToeiSymbolArt code={code}>
+        <span aria-hidden="true">
+          {symbol}
+          <b>{number}</b>
+        </span>
+      </ToeiSymbolArt>
     </span>
   );
 }
@@ -106,7 +109,7 @@ function ToeiDestinationTranslations({
   if (!translation) return null;
   const { language, lines } = translation;
   return (
-    <div className="toei-destination-translations">
+    <div className="toei-destination-translations" data-lines={lines.length}>
       <span lang={language}>
         {language !== 'ja' && lines.length === 1
           ? lines[0].text
