@@ -230,9 +230,6 @@
 .station-bookmark[aria-pressed='true'] {
   color: var(--app-accent);
 }
-.station-bookmark svg {
-  transition: transform 180ms ease-out;
-}
 @media (hover: hover) {
   .station-bookmark:enabled:hover {
     background: #e8eaed;
@@ -241,11 +238,6 @@
   .station-bookmark[aria-pressed='true']:enabled:hover {
     background: var(--app-selected);
     color: var(--app-accent-hover);
-  }
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .station-bookmark:enabled:hover svg {
-    transform: translateY(-1px);
   }
 }
 .station-bookmark:disabled {
@@ -351,6 +343,12 @@
   flex-shrink: 0;
   color: var(--app-muted);
 }
+.saved-stations-items {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .saved-stations-list {
   display: flex;
   align-items: center;
@@ -361,7 +359,7 @@
   margin: -5px;
   scrollbar-width: thin;
 }
-.saved-stations-list :is(a, button) {
+:is(.saved-stations-list a, .saved-stations-add) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -373,7 +371,10 @@
   background: var(--app-surface);
   white-space: nowrap;
 }
-.saved-stations-list :is(a, button):hover {
+.saved-stations-add {
+  box-shadow: inset 0 0 0 2.5px var(--app-accent);
+}
+:is(.saved-stations-list a, .saved-stations-add):hover {
   background: var(--app-hover);
   cursor: pointer;
 }
@@ -590,7 +591,7 @@
   .saved-stations-label {
     gap: 5px;
   }
-  .saved-stations-list :is(a, button) {
+  :is(.saved-stations-list a, .saved-stations-add) {
     min-height: 42px;
     padding-inline: 17px;
   }

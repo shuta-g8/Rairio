@@ -1,7 +1,7 @@
 import type { DepartureBoardDisplay } from '../src/lib/live-departures.ts';
 import { departureIdentity } from '../src/lib/time.ts';
 import type { Route } from '../src/types.ts';
-import { TRAIN_POSITION_MAX_AGE } from './train-positions.ts';
+import { APPROACH_OBSERVATION_MAX_AGE, TRAIN_POSITION_MAX_AGE } from './train-positions.ts';
 import {
   canonicalTimetable,
   editionServiceDate,
@@ -350,13 +350,37 @@ export function readStationBoardPlan(sample: StationBoardSample, monotonicNow: n
     let firstIndex = frameIndex;
     while (firstIndex > 0 && firstKey(route.frames[firstIndex - 1].display.board) === first)
       firstIndex--;
+    let display = frame.display;
+    const { board, firstObservation, presentations } = display;
+    const noticeUntil =
+      firstObservation?.progress === 'approaching' &&
+      (presentations?.[0] ?? display.presentation)?.kind === 'approaching'
+        ? Math.min(
+            firstObservation.validUntil,
+            firstObservation.sourceAt + APPROACH_OBSERVATION_MAX_AGE,
+          )
+        : Infinity;
+    // A plan can omit this transition while waiting for a new observation.
+    if (noticeUntil <= serverTime) {
+      const train = board.kind === 'active' ? board.departures[0] : undefined;
+      const presentation = {
+        kind: train?.gtfs && train.timestamp <= serverTime ? 'expired' : 'countdown',
+      } as const;
+      display = {
+        ...display,
+        presentation,
+        presentations: presentations && [presentation, ...presentations.slice(1)],
+        livePhase: 'holding',
+      };
+    }
     entries.push([
       routeId,
-      { revision: route.revision, display: frame.display, firstSince: route.frames[firstIndex].at },
+      { revision: route.revision, display, firstSince: route.frames[firstIndex].at },
     ]);
     nextChangeAt = Math.min(
       nextChangeAt,
       monotonicNow + (route.validUntil - expiryTime),
+      noticeUntil > serverTime ? monotonicNow + (noticeUntil - serverTime) : Infinity,
       following < 0 ? Infinity : monotonicNow + (route.frames[following].at - serverTime),
     );
   }

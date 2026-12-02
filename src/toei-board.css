@@ -165,7 +165,7 @@
   --toei-center-offset: 0;
 }
 .route-card.toei-board[data-railway='Mita'] .departure-row {
-  --toei-destination-seam: 51;
+  --toei-destination-seam: 52;
 }
 .route-card.toei-board[data-railway='Shinjuku'] .departure-row {
   --toei-note-share: 12;
@@ -551,20 +551,24 @@
   box-shadow: none;
   background: var(--toei-badge-color);
   color: #fff;
-  font-size: calc(var(--toei-number-size, 4.3cqw) * 0.32);
+  font-size: calc(var(--toei-number-size, 4.3cqw) * 0.36);
 }
 .toei-station-number:is([data-symbol='SO'], [data-symbol='MG'], [data-symbol='SH']) b {
-  font-size: calc(var(--toei-number-size, 4.3cqw) * 0.5);
+  font-size: calc(var(--toei-number-size, 4.3cqw) * 0.55);
 }
 .toei-station-number[data-symbol='SO'] {
   --toei-badge-color: #0073bc;
+  font-weight: 500;
 }
 .toei-station-number[data-symbol='SO'] > span {
   width: 94%;
+  transform: translateY(-0.075cqw);
 }
 .toei-station-number[data-symbol='SO'] b {
   border-top: 0.13cqw solid #ffa526;
-  padding-top: 0.1cqw;
+  padding-top: 0.08cqw;
+  font-size: calc(var(--toei-number-size, 4.3cqw) * 0.59);
+  line-height: 0.86;
 }
 .toei-station-number[data-symbol='MG'] {
   --toei-badge-color: #009cd3;

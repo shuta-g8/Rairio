@@ -10,10 +10,19 @@ const symbols = {
 
 const toeiSubwayIds = /^(?:Toei\.)?(?:Asakusa|Mita|Shinjuku|Oedo)(?:\.|$)/;
 
-export function toeiLineIconCode(railwayId: string | undefined, symbol: string) {
-  const id = railwayId?.startsWith('network:')
+function iconRailwayId(railwayId: string | undefined) {
+  return railwayId?.startsWith('network:')
     ? NETWORK_LINE_REVIEWS[railwayId.slice(8)]?.railwayId
     : railwayId;
+}
+
+export function isToeiRailway(railwayId: string | undefined) {
+  const id = iconRailwayId(railwayId);
+  return !!id && (id.startsWith('Toei.') || toeiSubwayIds.test(id));
+}
+
+export function toeiLineIconCode(railwayId: string | undefined, symbol: string) {
+  const id = iconRailwayId(railwayId);
   return id && toeiSubwayIds.test(id) ? symbol : undefined;
 }
 

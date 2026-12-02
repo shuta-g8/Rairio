@@ -95,7 +95,7 @@ export function ToeiFixedInformation({
       );
     }
     measure();
-    return observeToeiTextLayout(root, measure, [label]);
+    return observeToeiTextLayout(root, measure);
   }, [content, language]);
   return (
     <div

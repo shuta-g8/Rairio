@@ -21,7 +21,7 @@ export const ToeiDestination = memo(function ToeiDestination({
   const details = toeiBoardDestination(route, train.destination, train);
   const { stations, via, terminal } = details;
   const translation = toeiDestinationTranslation(details, language);
-  const destinationRef = useToeiTextFit();
+  const destinationRef = useToeiTextFit(JSON.stringify([details, translation, !!train.extra]));
   const lineVia = terminal && via;
   return (
     <div

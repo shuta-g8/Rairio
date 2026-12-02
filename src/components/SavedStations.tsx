@@ -17,29 +17,38 @@ export const SavedStationTabs = memo(function SavedStationTabs({
   onSelect,
   onAdd,
   onManage,
-}: Props & { onSelect: (id: string) => void; onAdd: (id: string) => void; onManage: () => void }) {
+}: Props & {
+  onSelect: (id: string) => void;
+  onAdd: (id: string) => void;
+  onManage: () => void;
+}) {
+  const canAdd = savedStations.length < MAX_SAVED_STATIONS && !savedStations.includes(stationId);
   return (
     <nav className="saved-stations" aria-label="登録した駅">
       <span className="saved-stations-label">
         <BookmarkSimpleIcon size={15} aria-hidden="true" />
         登録駅
       </span>
-      <div className="saved-stations-list">
-        {savedStations.map((id) => (
-          <StationLink
-            key={id}
-            stationId={id}
-            scrollToDepartures={false}
-            aria-current={stationId === id ? 'page' : undefined}
-            onSelectStation={onSelect}
-          >
-            {stationDisplayName(findStation(id)!)}
-          </StationLink>
-        ))}
-        {!savedStations.length && (
-          <button type="button" className="saved-stations-empty" onClick={() => onAdd(stationId)}>
+      <div className="saved-stations-items">
+        {savedStations.length > 0 && (
+          <div className="saved-stations-list">
+            {savedStations.map((id) => (
+              <StationLink
+                key={id}
+                stationId={id}
+                scrollToDepartures={false}
+                aria-current={stationId === id ? 'page' : undefined}
+                onSelectStation={onSelect}
+              >
+                {stationDisplayName(findStation(id)!)}
+              </StationLink>
+            ))}
+          </div>
+        )}
+        {canAdd && (
+          <button type="button" className="saved-stations-add" onClick={() => onAdd(stationId)}>
             <PlusIcon size={15} aria-hidden="true" />
-            駅を登録
+            この駅を登録
           </button>
         )}
       </div>

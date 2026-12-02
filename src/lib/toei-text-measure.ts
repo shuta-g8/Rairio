@@ -19,16 +19,20 @@ const TEXT_WIDTH_PADDING = 2;
 export function observeToeiTextLayout(
   root: HTMLElement,
   measure: () => void,
-  text: Iterable<HTMLElement> = [],
+  additionalTargets: readonly HTMLElement[] = [],
 ) {
   // Register cache invalidation before any observer responds to the new fonts.
   document.fonts.addEventListener('loadingdone', clearTextWidths);
-  // The initial ResizeObserver delivery also measures newly mounted controls.
-  const observer = new ResizeObserver(([entry]) => {
-    if (entry.contentRect.width > 0) measure();
+  let lastWidth = 0;
+  // Observe the containing width and any reference boxes that measurement does not resize.
+  const observer = new ResizeObserver((entries) => {
+    const width = entries.find((entry) => entry.target === root)?.contentRect.width ?? lastWidth;
+    const changed = width !== lastWidth || entries.some((entry) => entry.target !== root);
+    lastWidth = width;
+    if (width > 0 && changed) measure();
   });
   observer.observe(root);
-  for (const element of text) observer.observe(element);
+  for (const target of additionalTargets) observer.observe(target);
   const remeasureFonts = () => {
     if (!root.isConnected || !root.clientWidth) return;
     measure();

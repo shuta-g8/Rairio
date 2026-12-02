@@ -56,7 +56,7 @@ export function ToeiDepartureBoard({
   const departures = board.kind === 'active' ? board.departures : [];
   const scheduledFirst = departures[0];
   const specials = useToeiSpecialCalls(route, specialPositions, now);
-  const ordinaryPosition = useToeiFirstPosition(
+  const ordinaryProgress = useToeiFirstPosition(
     route,
     scheduledFirst,
     specialPositions,
@@ -64,8 +64,9 @@ export function ToeiDepartureBoard({
     firstObservation,
   );
   const rows: ToeiBoardRow[] = [...departures];
+  const ordinaryApproaching = ordinaryProgress === 'approaching';
   // Keep a stopping train already entering or at the platform in the first row.
-  const locked = ordinaryPosition.occupyingFirst ? 1 : 0;
+  const locked = ordinaryApproaching || ordinaryProgress === 'here' ? 1 : 0;
   for (const call of specials) {
     const index = rows.findIndex(
       (row, index) => index >= locked && toeiBoardRowTime(row) > call.at,
@@ -121,11 +122,17 @@ export function ToeiDepartureBoard({
   const approachRequested =
     presentation?.kind === 'approaching' ||
     (!livePhase && (presentation?.kind === 'departing' || presentation?.kind === 'progress'));
+  const reachedStation = ordinaryProgress === 'here' || ordinaryProgress === 'departed';
   const attention =
-    !!showsCurrentFirst && approachRequested && (!needsPosition || ordinaryPosition.approaching);
+    !!showsCurrentFirst &&
+    approachRequested &&
+    !reachedStation &&
+    (!needsPosition || ordinaryApproaching);
+  const positionMatchesProgress =
+    ordinaryProgress !== 'departed' && (ordinaryProgress !== 'here' || position?.stage === 'here');
   const compact = attention && (hasSpecialRow || !!previousApproach?.compact);
   const retainCompact =
-    compact || (!!previousApproach?.compact && (approachRequested || ordinaryPosition.approaching));
+    compact || (!!previousApproach?.compact && (approachRequested || ordinaryApproaching));
   const retainPositionRequirement =
     !!ordinaryKey && (!!previousApproach?.needsPosition || (competingCall && approachRequested));
   useLayoutEffect(() => {
@@ -195,7 +202,7 @@ export function ToeiDepartureBoard({
                     now={now}
                     operation={operation}
                     previous={previous}
-                    position={showsCurrentFirst ? position : undefined}
+                    position={showsCurrentFirst && positionMatchesProgress ? position : undefined}
                     attention={attention}
                     possibleDelay={possibleDelay}
                     keepRowsVisible={hasSpecialRow || compact}

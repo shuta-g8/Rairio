@@ -452,7 +452,7 @@ test('時刻表だけで案内を終えた後も、同じ便が実際に進入�
   assert.equal(d.presentation?.kind, 'approaching');
 });
 
-test('到着予測が欠けても同じ終了期限を使い、古い進入観測では再表示しない', () => {
+test('到着予測が欠けても最後の進入観測から60秒で解除し、古い進入観測では再表示しない', () => {
   const r = route();
   let d = resolve(r, at(0), approachingForecast(0, 20));
   assert.equal(d.presentation?.kind, 'approaching');
@@ -463,9 +463,9 @@ test('到着予測が欠けても同じ終了期限を使い、古い進入観�
   assert.equal(first(d), '10:05');
   assert.equal(d.estimatedDiagram?.segment, 'second');
   assert.equal(d.presentation?.kind, 'approaching');
-  d = resolve(r, at(79), null, d.session);
+  d = resolve(r, at(61), null, d.session);
   assert.equal(d.presentation?.kind, 'approaching');
-  d = resolve(r, at(80), null, d.session);
+  d = resolve(r, at(62), null, d.session);
   assert.equal(first(d), '10:05');
   assert.equal(d.presentation?.kind, 'countdown');
   d = resolve(r, at(81), refreshed, d.session);
@@ -720,6 +720,44 @@ test('古い発車推定と新しい進入観測が重なったときは、案�
   assert.equal(d.presentation?.kind, 'approaching');
   assert.equal(d.estimatedDiagram?.segment, 'second');
   assert.equal(d.diagnostic?.switchAt, at(125).getTime());
+});
+
+test('浅草線の確認済みの進入は時刻表の接近開始条件より優先する', async () => {
+  const r = (await reviewedStation('higashiginza', 'asakusa-2026-11-21')).routes.find(
+    ({ id }) => id === 'Toei.Asakusa.Southbound',
+  )!;
+  const train = r.timetableEditions![0].schedules.weekday.find(({ time }) => time === '12:05')!;
+  const departure = Date.parse('2026-12-02T12:05:00+09:00');
+  const clock = (seconds: number) => new Date(departure + seconds * 1000);
+  const station = (name: string) => 'odpt.Station:Toei.Asakusa.' + name;
+  function sample(seconds: number, from: string, to: string | null) {
+    return {
+      fetchedAt: clock(seconds).toISOString(),
+      trains: [
+        {
+          id: train.trainId!,
+          railwayId: 'Asakusa',
+          direction: 'Southbound',
+          fromStation: station(from),
+          toStation: to && station(to),
+          updatedAt: clock(seconds).toISOString(),
+          validUntil: clock(seconds + 90).toISOString(),
+        },
+      ],
+    };
+  }
+  const upstream = resolve(r, clock(-166), sample(-166, 'Takaracho', null));
+  assert.equal(first(upstream), '12:05');
+  assert.equal(upstream.presentation?.kind, 'countdown');
+  const incoming = sample(-165, 'Takaracho', 'HigashiGinza');
+  for (const positions of [incoming, { ...incoming, trains: [], collected: incoming }]) {
+    const display = resolve(r, clock(-165), positions, upstream.session);
+    assert.equal(display.presentation?.kind, 'approaching');
+    assert.equal(display.firstObservation?.sourceAt, +clock(-165));
+    const arrived = resolve(r, clock(-115), sample(-115, 'HigashiGinza', null), display.session);
+    assert.equal(first(arrived), '12:05');
+    assert.equal(arrived.presentation?.kind, 'countdown');
+  }
 });
 
 test('GTFS便は進入区間の新鮮な観測を優先し、欠測では期限を延長しない', () => {
@@ -1355,13 +1393,13 @@ test('進入から発車後まで観測が飛んでも、消灯後30秒は同じ
   }
 });
 
-test('定刻後の進入から発車に移った列車は、受信にかかった時間も消灯後の待ち時間に含める', () => {
+test('定刻後の進入から発車に移った列車は、観測の失効前後とも受信時間を待ち時間に含める', () => {
   const r = route();
   const incoming = { ...positions(20), collected: null };
   for (const received of [65, 85]) {
     let d = resolve(r, at(40), incoming);
     d = resolve(r, at(received - 1), incoming, d.session);
-    assert.equal(d.presentation?.kind, 'approaching');
+    assert.equal(d.presentation?.kind, received < 80 ? 'approaching' : 'countdown');
     const outgoing = {
       ...positions(50, 'outgoing'),
       fetchedAt: at(received).toISOString(),

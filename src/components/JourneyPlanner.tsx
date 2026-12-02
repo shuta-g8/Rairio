@@ -146,7 +146,14 @@ export function JourneyPlanner({
           results: [],
           online,
         });
-      } else if (local && !(fromExternal && toExternal)) {
+        return;
+      }
+      if (fromExternal !== toExternal && !local && !dataError) {
+        // The timetable prefetch may still be pending when the online service fails.
+        local = await loadJourneyData().catch(() => undefined);
+        if (controller.signal.aborted) return;
+      }
+      if (local && !(fromExternal && toExternal)) {
         setSearch({ ...(localResults ?? searchJourneyOptions(local, input)), timetable: local });
       } else {
         setSearchError('オンライン経路検索に接続してからお試しください。');

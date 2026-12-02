@@ -72,7 +72,7 @@ function fitTwoLineTranslation(
 }
 
 /** Fit Japanese and translated names within their own shared row columns. */
-export function useToeiTextFit() {
+export function useToeiTextFit(contentKey: string) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = ref.current!;
@@ -121,9 +121,7 @@ export function useToeiTextFit() {
         translation.style.width = `${unscaled}px`;
       }
     }
-    fit();
-    // A change in the note or fonts can resize the text inside an unchanged row.
-    return observeToeiTextLayout(root, fit, translations ? [...texts, translations] : texts);
-  });
+    return observeToeiTextLayout(root, fit);
+  }, [contentKey]);
   return ref;
 }

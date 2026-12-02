@@ -33,7 +33,7 @@ export function ToeiPassDepartureRow({
   index: number;
   phase?: ReturnType<typeof useToeiDepartureFlip>['phase'];
 }) {
-  const ref = useToeiTextFit();
+  const ref = useToeiTextFit('pass');
   return (
     <div
       className={`departure-row ${index === 0 ? 'first' : 'second'}`}
@@ -138,7 +138,7 @@ function ToeiRowNote({ lines }: { lines?: readonly [string, string] }) {
       );
     }
     fit();
-    return observeToeiTextLayout(root, fit, text);
+    return observeToeiTextLayout(root, fit);
   }, [first, second]);
 
   return (
@@ -174,8 +174,8 @@ function ToeiCarCount({
       }
     }
     fit();
-    return observeToeiTextLayout(root, fit, text);
-  }, [hasCount]);
+    return observeToeiTextLayout(root, fit);
+  }, [hasCount, count, language]);
 
   return (
     <div ref={ref} className="toei-car-count" aria-label={hasCount ? `${count}両編成` : undefined}>

@@ -2,6 +2,7 @@ import type {
   CurrentDepartureBoard,
   StationDepartureBoardDisplay,
 } from '../../shared/departure-board.ts';
+import { APPROACH_OBSERVATION_MAX_AGE } from '../../shared/train-positions.ts';
 import { HYBRID_LIMITS } from './hybrid-departures.ts';
 import { departureIdentity } from './time.ts';
 
@@ -97,6 +98,7 @@ export function reconcileToeiDisplay(
     !requested &&
     incoming &&
     at < incoming.validUntil &&
+    at < incoming.sourceAt + APPROACH_OBSERVATION_MAX_AGE &&
     approachStartedAt !== undefined &&
     at < approachStartedAt + HYBRID_LIMITS.maxApproachNoticeMs &&
     prior?.display.presentation?.kind === 'approaching' &&

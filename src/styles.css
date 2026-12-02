@@ -72,6 +72,10 @@ select:focus-visible {
 :root[data-input-method='pointer'] :is(button, a, select, summary, [tabindex]):focus {
   outline: none;
 }
+/* Search moves focus to these reading targets for keyboard and screen reader users. */
+:where(#departures, .journey-result-heading h3[tabindex='-1']):focus {
+  outline: none;
+}
 button svg,
 a svg {
   flex-shrink: 0;

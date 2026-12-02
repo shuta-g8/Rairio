@@ -38,6 +38,7 @@ export function JourneyStationNumbers({
       <span
         key={code}
         className="journey-station-number"
+        data-external-symbol={!toei || undefined}
         style={{ '--line-color': color } as CSSProperties}
         aria-label={`${line} ${code}`}
         title={`${line} ${code}`}

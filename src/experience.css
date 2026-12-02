@@ -56,6 +56,9 @@
   font-size: 8px;
   line-height: 1;
 }
+.station-result-line .rail-mark-long-code {
+  transform: scaleX(0.76);
+}
 .station-search {
   min-width: 0;
   position: relative;

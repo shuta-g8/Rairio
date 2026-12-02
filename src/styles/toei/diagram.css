@@ -491,6 +491,26 @@
 .toei-transfer-symbol[data-shape='rounded-square'] {
   border-radius: 18%;
 }
+/* Approximate the letter proportions of JR East's JY, JK and MO badges within the LCD frames. */
+:is(.toei-transfer-symbol[data-jr], .toei-transfer-symbol[data-code='MO']) {
+  /* An inset frame retains its fractional width at phone sizes. */
+  border-width: 0;
+  box-shadow: inset 0 0 0 calc(0.105cqw * var(--toei-transfer-scale, 1)) var(--transfer-color);
+}
+.toei-transfer-symbol[data-jr] {
+  font-size: calc(0.65cqw * var(--toei-transfer-scale, 1));
+  font-weight: 700;
+}
+.toei-transfer-symbol[data-jr] > .toei-transfer-code {
+  transform: scaleX(0.9);
+}
+.toei-transfer-symbol[data-code='MO'] {
+  font-size: calc(0.52cqw * var(--toei-transfer-scale, 1));
+  font-weight: 700;
+}
+.toei-transfer-symbol[data-code='MO'] > .toei-transfer-code {
+  transform: scaleX(0.97);
+}
 .toei-stop-current-background {
   position: absolute;
   z-index: 1;

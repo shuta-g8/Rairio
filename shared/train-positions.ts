@@ -4,6 +4,7 @@ export const TRAIN_POSITIONS_SOURCE = `${ODPT_API}odpt:Train?odpt:operator=${TOE
 export const TRAIN_POSITIONS_CATALOG = 'https://ckan.odpt.org/dataset/r_train_location-toei';
 export const TRAIN_POSITIONS_INTERVAL = 30000;
 export const TRAIN_POSITION_MAX_AGE = 90000;
+export const APPROACH_OBSERVATION_MAX_AGE = 2 * TRAIN_POSITIONS_INTERVAL;
 export const POSITION_DISPLAY_ADVANCE_MS = 50_000;
 export interface TrainPosition {
   id: string;

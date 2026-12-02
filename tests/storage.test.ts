@@ -87,6 +87,9 @@ test('保存形式を変えず、JSONの破損・異なる形式・欠落を拒�
       values.set('json', '{"id":123}');
       assert.equal(readStoredJson('json', isRecord), null);
       assert.equal(readStoredJson('missing', isRecord), null);
+      assert.equal(loadPreferredStation(), undefined);
+      values.set('rairio:station:v1', 'yokohama');
+      assert.equal(loadPreferredStation(), undefined);
       savePreferredStation('shimbashi');
       assert.equal(values.get('rairio:station:v1'), 'shimbashi');
       assert.equal(loadPreferredStation(), 'shimbashi');
@@ -94,7 +97,7 @@ test('保存形式を変えず、JSONの破損・異なる形式・欠落を拒�
   );
 });
 
-test('保存領域へのアクセス自体が拒否されても、駅の既定値と読み込みを保つ', () => {
+test('保存領域へのアクセス自体が拒否された場合は保存済みの駅なしとして扱う', () => {
   withStorage(
     () => {
       throw new DOMException('blocked', 'SecurityError');
@@ -102,7 +105,7 @@ test('保存領域へのアクセス自体が拒否されても、駅の既定�
     () => {
       assert.equal(readStoredValue('key'), null);
       assert.equal(readStoredJson('key', isRecord), null);
-      assert.equal(loadPreferredStation(), 'shinjuku');
+      assert.equal(loadPreferredStation(), undefined);
       assert.doesNotThrow(() => savePreferredStation('daimon'));
       assert.doesNotThrow(() => writeStoredJson('key', { id: 'togoshi' }));
     },

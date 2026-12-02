@@ -9,7 +9,7 @@ import {
 import { TOEI_TRANSFER_NAMES_EN, type ToeiContinuation } from '../lib/toei-map-labels';
 import { useToeiDiagramFit } from '../hooks/useToeiDiagramFit';
 import { englishDestination } from '../lib/destinations';
-import { ToeiSymbolArt, toeiLineIconCode } from './ToeiSymbolArt';
+import { isToeiRailway, ToeiSymbolArt, toeiLineIconCode } from './ToeiSymbolArt';
 
 export const ToeiStopDiagram = memo(function ToeiStopDiagram({
   stations,
@@ -87,6 +87,8 @@ export const ToeiStopDiagram = memo(function ToeiStopDiagram({
                     <li key={line.id}>
                       <span
                         className="toei-transfer-symbol"
+                        data-code={line.code}
+                        data-external-symbol={!isToeiRailway(line.id) || undefined}
                         data-jr={line.jr || undefined}
                         data-white-rim={line.whiteRim || undefined}
                         data-shape={line.shape}
@@ -94,7 +96,7 @@ export const ToeiStopDiagram = memo(function ToeiStopDiagram({
                         style={{ '--transfer-color': line.color } as CSSProperties}
                       >
                         <ToeiSymbolArt code={toeiLineIconCode(line.id, line.code)}>
-                          {line.code}
+                          <span className="toei-transfer-code">{line.code}</span>
                         </ToeiSymbolArt>
                       </span>
                       <span className="toei-transfer-name">
@@ -147,7 +149,11 @@ export const ToeiStopDiagram = memo(function ToeiStopDiagram({
 function ToeiStopCode({ code, current }: { code: string; current?: boolean }) {
   const [symbol, number] = code.split('-');
   return (
-    <span className="toei-stop-code" aria-label={`駅番号 ${code}${current ? ' 現在駅' : ''}`}>
+    <span
+      className="toei-stop-code"
+      data-external-symbol={symbol.length > 1 || undefined}
+      aria-label={`駅番号 ${code}${current ? ' 現在駅' : ''}`}
+    >
       <ToeiSymbolArt code={code}>
         <span>{symbol}</span>
         <b>{number}</b>

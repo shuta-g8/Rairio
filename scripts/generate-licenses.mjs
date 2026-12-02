@@ -69,11 +69,16 @@ for (const [path, entry] of packages) {
   );
 }
 
-// Vendored SVG assets are not represented in package-lock.json.
+// Vendored assets are not represented in package-lock.json.
 sections.push(
   `Google Material Design Icons (flight)\nLicense: Apache-2.0\n\n${(
     await readFile(new URL('public/licenses/material-design-icons.txt', root), 'utf8')
   ).trim()}`,
+  `Google Fonts Roboto (railway code subset)\nLicense: OFL-1.1\n\n${(
+    await readFile(new URL('public/licenses/roboto.txt', root), 'utf8')
+  )
+    .replace(/\r\n/g, '\n')
+    .trim()}`,
 );
 
 const notices = [

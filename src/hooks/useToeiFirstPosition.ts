@@ -136,9 +136,6 @@ export function useToeiFirstPosition(
     current.seenAt > nowMs ||
     current.validUntil <= nowMs
   )
-    return { occupyingFirst: false, approaching: false };
-  return {
-    occupyingFirst: current.progress === 'approaching' || current.progress === 'here',
-    approaching: current.progress === 'approaching',
-  };
+    return;
+  return current.progress;
 }

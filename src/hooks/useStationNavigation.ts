@@ -3,13 +3,15 @@ import { loadPreferredStation, savePreferredStation } from '../lib/station-prefe
 import { stationFromSearch, stationUrl } from '../lib/station-url';
 import { useNearbyStation } from './useNearbyStation';
 
+const DEFAULT_STATION_ID = 'shinjuku';
+
 function stationFromLocation() {
   return stationFromSearch(window.location.search) ?? loadPreferredStation();
 }
 
 export function useStationNavigation(onNavigate: () => void) {
-  const [stationId, setStationId] = useState(stationFromLocation);
-  const [automaticLocation] = useState(() => !stationFromSearch(window.location.search));
+  const [initialStation] = useState(stationFromLocation);
+  const [stationId, setStationId] = useState(initialStation ?? DEFAULT_STATION_ID);
 
   const navigate = useCallback(
     (id: string, mode: 'push' | 'replace') => {
@@ -30,7 +32,7 @@ export function useStationNavigation(onNavigate: () => void) {
   );
 
   const chooseNearby = useCallback((id: string) => navigate(id, 'replace'), [navigate]);
-  const nearby = useNearbyStation(chooseNearby, automaticLocation);
+  const nearby = useNearbyStation(chooseNearby, initialStation === undefined);
   const cancelNearby = nearby.cancel;
   const changeStation = useCallback(
     (id: string) => {
@@ -43,11 +45,11 @@ export function useStationNavigation(onNavigate: () => void) {
   useEffect(() => {
     const followUrl = () => {
       cancelNearby();
-      navigate(stationFromLocation(), 'replace');
+      navigate(stationFromLocation() ?? DEFAULT_STATION_ID, 'replace');
     };
     // Include the station in the first entry, so Back restores that entry's
     // station rather than reading the preference saved by a later selection.
-    navigate(stationFromLocation(), 'replace');
+    navigate(stationFromLocation() ?? DEFAULT_STATION_ID, 'replace');
     window.addEventListener('popstate', followUrl);
     return () => window.removeEventListener('popstate', followUrl);
   }, [navigate, cancelNearby]);

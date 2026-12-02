@@ -1,6 +1,7 @@
 import type { Departure, Route } from '../types.ts';
 import type { TrainPosition, TrainPositionsSnapshot } from '../../shared/train-positions.ts';
 import {
+  APPROACH_OBSERVATION_MAX_AGE,
   trainPositionIsFresh,
   TRAIN_POSITION_MAX_AGE,
   TRAIN_POSITIONS_INTERVAL,
@@ -739,10 +740,14 @@ export function resolveHybridDepartures(
       // An observed arrival or departure ends the notice. A timer covers missing updates.
       if (noticeProgress === 'here' || noticeProgress === 'departed')
         state.approachEndedAt ??= timestamp;
+      // A verified entry into the last segment can precede Asakusa's timetable window.
+      const asakusaEntry =
+        route.railwayId === 'Asakusa' && directIncoming && state.coordinate === -0.5;
       const liveApproach =
         noticeProgress === 'approaching' &&
         (!!guidance?.progress ||
           !!departure.gtfs ||
+          asakusaEntry ||
           withinEarlyStart ||
           state.noticeDeadline !== undefined);
       if (liveApproach) {
@@ -808,7 +813,8 @@ export function resolveHybridDepartures(
         noticeProgress === undefined && timestamp >= (state.noticeDeadline ?? Infinity);
       if (
         state.noticeIncomingSourceAt !== undefined &&
-        (expiredWhileMissing ||
+        (timestamp >= state.noticeIncomingSourceAt + APPROACH_OBSERVATION_MAX_AGE ||
+          expiredWhileMissing ||
           (approaching && estimatedNoticeEnd !== undefined && timestamp >= estimatedNoticeEnd))
       )
         state.expiredNoticeSourceAt = Math.max(

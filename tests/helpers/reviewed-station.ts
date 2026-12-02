@@ -7,14 +7,17 @@ import {
 import type { StationData } from '../../src/types.ts';
 /** Tests that call pure departure functions start with the same verified data
  * that fetchStation supplies in the browser, rather than trusting raw JSON. */
-export async function reviewedStation(id: string): Promise<StationData> {
+export async function reviewedStation(
+  id: string,
+  editionId = 'asakusa-pre-2026-11-21',
+): Promise<StationData> {
   const data: StationData = JSON.parse(fs.readFileSync(`public/data/${id}.json`, 'utf8'));
   const manifest = validateTimetableManifest(
     JSON.parse(fs.readFileSync('shared/asakusa-timetable-manifest.json', 'utf8')),
   );
   // These regression inputs represent dates before Nov21; keep their old
   // edition explicit even after a real new edition is published.
-  for (const release of manifest.releases.filter((r) => r.id === 'asakusa-pre-2026-11-21')) {
+  for (const release of manifest.releases.filter((r) => r.id === editionId)) {
     const ref = release.stations[id];
     if (!ref) continue;
     const routes = await verifyEditionAsset(
@@ -29,6 +32,7 @@ export async function reviewedStation(id: string): Promise<StationData> {
         id: release.id,
         effectiveFrom: release.effectiveFrom,
         effectiveToExclusive: release.effectiveToExclusive,
+        gtfs: release.gtfs,
         sha256: ref.routeHashes[route.id],
         schedules: verified.schedules,
       });

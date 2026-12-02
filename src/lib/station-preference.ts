@@ -2,11 +2,10 @@ import { findStation } from './stations.ts';
 import { readStoredValue, writeStoredValue } from './storage.ts';
 
 export const STATION_PREFERENCE_KEY = 'rairio:station:v1';
-const DEFAULT_STATION_ID = 'shinjuku';
 
-export function loadPreferredStation(): string {
+export function loadPreferredStation(): string | undefined {
   const saved = readStoredValue(STATION_PREFERENCE_KEY);
-  return (saved && findStation(saved)?.id) || DEFAULT_STATION_ID;
+  return saved ? findStation(saved)?.id : undefined;
 }
 
 export function savePreferredStation(id: string): void {

@@ -28,6 +28,19 @@ export default defineConfig({
       },
     },
   ],
+  server: {
+    fs: {
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem,key,p12,pfx,cer,der}',
+        '.npmrc',
+        '.yarnrc.yml',
+        '**/.git/**',
+        '**/.cache/**',
+      ],
+    },
+  },
   build: {
     license: { fileName: 'licenses/bundled-dependencies.txt' },
     rolldownOptions: {

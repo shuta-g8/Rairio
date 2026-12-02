@@ -1,3 +1,28 @@
+/* Google Fonts Roboto, SIL OFL 1.1. Subset for railway code letters and digits. */
+@font-face {
+  font-family: 'Roboto';
+  src: url('../roboto-rail.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+002D, U+0030-0039, U+0041-005A, U+2019;
+}
+
+:is(
+  .rail-mark,
+  .journey-station-number,
+  .toei-transfer-symbol,
+  .toei-stop-code
+)[data-external-symbol],
+.toei-station-number[data-symbol] {
+  font-family: 'Roboto', var(--font-bold);
+  font-feature-settings: normal;
+}
+
+.toei-station-number[data-symbol] b {
+  font-family: inherit;
+}
+
 /* Tokyo Metropolitan Government artwork via ODPT, CC BY 4.0.
    Each column is a subway line, with the line symbol above its station numbers. */
 .toei-symbol-art {
