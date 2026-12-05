@@ -85,7 +85,6 @@ export function ToeiDepartureRow({
       index={index}
       flip={phase}
       showStatus={false}
-      showNextDay={false}
       showRank={showRank}
       showType={symbol !== 'E'}
       typeAppearance={{

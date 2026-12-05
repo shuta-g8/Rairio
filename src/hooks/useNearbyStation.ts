@@ -14,7 +14,7 @@ const resultMessages = {
   unavailable: '現在地を取得できませんでした。駅名で検索するか、もう一度お試しください。',
 };
 
-export function useNearbyStation(onSelect: (id: string) => void, automatic: boolean) {
+export function useNearbyStation(onSelect: (id: string) => void) {
   const [state, setState] = useState<NearbyState>(idle);
   const [locatedStationId, setLocatedStationId] = useState<string>();
   const generation = useRef(0);
@@ -91,37 +91,17 @@ export function useNearbyStation(onSelect: (id: string) => void, automatic: bool
   );
 
   useEffect(() => {
-    let disposed = false;
-    const token = generation.current;
     const stopWhenHidden = () => {
       if (document.visibilityState === 'hidden') cancel();
     };
     document.addEventListener('visibilitychange', stopWhenHidden);
     window.addEventListener('pagehide', cancel);
-    // Never open a permission prompt on arrival. The first request is a button action.
-    if (
-      automatic &&
-      window.isSecureContext &&
-      navigator.geolocation &&
-      typeof navigator.permissions?.query === 'function' &&
-      document.visibilityState !== 'hidden'
-    ) {
-      void (async () => {
-        try {
-          const permission = await navigator.permissions.query({ name: 'geolocation' });
-          if (!disposed && generation.current === token && permission.state === 'granted') locate();
-        } catch {
-          /* Browsers without permission queries still support the button. */
-        }
-      })();
-    }
     return () => {
-      disposed = true;
       stopRequest();
       document.removeEventListener('visibilitychange', stopWhenHidden);
       window.removeEventListener('pagehide', cancel);
     };
-  }, [automatic, locate, cancel, stopRequest]);
+  }, [cancel, stopRequest]);
 
   return { ...state, locatedStationId, locate, cancel };
 }

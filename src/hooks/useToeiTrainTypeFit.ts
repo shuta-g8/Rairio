@@ -15,10 +15,9 @@ function fitTrainTypeText(element: HTMLElement, available: number, multiline = f
     element.style.width = '0px';
     return;
   }
-  const lines = readToeiTextLines(element, multiline);
-  const widths = toeiTextWidths(lines);
+  const { normal, widths } = toeiTextWidths(readToeiTextLines(element, multiline));
   const width = selectToeiTextWidth(widths, available);
-  const measured = applyToeiTextWidth(element, lines, width, multiline);
+  const measured = applyToeiTextWidth(element, normal, width, multiline);
   const scale = Number(element.style.getPropertyValue('--toei-text-scale')) || 1;
   // Small fallback kana can occupy more layout pixels than canvas predicts.
   let fitted = measured;

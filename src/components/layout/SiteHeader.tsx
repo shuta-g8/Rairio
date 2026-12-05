@@ -1,4 +1,3 @@
-import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight';
 import { ListIcon } from '@phosphor-icons/react/dist/csr/List';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
@@ -182,12 +181,13 @@ export const SiteHeader = memo(function SiteHeader({
                       ? '路線・駅名を選択する'
                       : '駅名で検索'
             }
-            onClose={closePanel}
+            onClose={menuDetail ? () => setPanel('menu') : closePanel}
+            onDismiss={closePanel}
             initialFocus={
               panel === 'search'
                 ? '#station-search'
                 : menuDetail
-                  ? '#header-menu-back'
+                  ? '.modal-header .icon-button'
                   : panel === 'menu'
                     ? menuFocus.current
                     : undefined
@@ -216,20 +216,8 @@ export const SiteHeader = memo(function SiteHeader({
               picker
             ) : (
               <>
-                {menuDetail && (
-                  <>
-                    <button
-                      id="header-menu-back"
-                      type="button"
-                      className="header-menu-back"
-                      onClick={() => setPanel('menu')}
-                    >
-                      <ArrowLeftIcon size={18} aria-hidden="true" />
-                      メニューに戻る
-                    </button>
-                    {info ? <SiteInformationContent section={info} /> : <AboutContent />}
-                  </>
-                )}
+                {menuDetail &&
+                  (info ? <SiteInformationContent section={info} /> : <AboutContent />)}
                 <div className="header-menu-content" hidden={menuDetail}>
                   <StationRegistration
                     stationId={stationId}

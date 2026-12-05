@@ -87,19 +87,22 @@ export function useToeiDepartureFlip<T extends ToeiBoardRow | undefined>(
   useLayoutEffect(() => {
     if (!state.phase) return;
     // Wall-clock corrections must not lengthen either half of the rotation.
-    const deadline = state.startedAt + TOEI_FLIP_HALF_MS * (state.phase === 'out' ? 1 : 2);
+    const end = state.startedAt + TOEI_FLIP_HALF_MS * 2;
+    const deadline = state.phase === 'out' ? end - TOEI_FLIP_HALF_MS : end;
     const timer = window.setTimeout(
       () => {
-        setState((current) =>
-          current.phase === 'out'
-            ? { shown: latest.current, phase: 'in', startedAt: current.startedAt }
-            : { shown: current.shown },
-        );
+        const swap = state.phase === 'out';
+        const playIncoming = swap && performance.now() < end;
+        setState((current) => {
+          if (current !== state) return current;
+          const shown = swap ? latest.current : current.shown;
+          return playIncoming ? { shown, phase: 'in', startedAt: state.startedAt } : { shown };
+        });
       },
       Math.max(0, deadline - performance.now()),
     );
     return () => window.clearTimeout(timer);
-  }, [state.phase, state.startedAt]);
+  }, [state]);
 
   useLayoutEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -114,14 +117,27 @@ export function useToeiDepartureFlip<T extends ToeiBoardRow | undefined>(
 
   useLayoutEffect(() => {
     let visibility = document.visibilityState;
+    const settle = (isResuming: boolean) => {
+      resumed.current = isResuming;
+      setState({ shown: latest.current });
+    };
     const settleOnTabChange = () => {
       if (visibility === document.visibilityState) return;
       visibility = document.visibilityState;
-      resumed.current = visibility === 'visible';
-      setState({ shown: latest.current });
+      settle(visibility === 'visible');
+    };
+    const onPageHide = () => settle(false);
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) settle(true);
     };
     document.addEventListener('visibilitychange', settleOnTabChange);
-    return () => document.removeEventListener('visibilitychange', settleOnTabChange);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', settleOnTabChange);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+    };
   }, []);
 
   return {

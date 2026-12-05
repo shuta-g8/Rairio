@@ -4,6 +4,7 @@ import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 export function Modal({
   title,
   onClose,
+  onDismiss = onClose,
   children,
   wide = false,
   mobileCloseLabel,
@@ -12,6 +13,7 @@ export function Modal({
 }: {
   title: string;
   onClose: () => void;
+  onDismiss?: () => void;
   children: ReactNode;
   wide?: boolean;
   mobileCloseLabel?: string;
@@ -65,10 +67,10 @@ export function Modal({
       aria-labelledby="modal-title"
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        onDismiss();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) onDismiss();
       }}
     >
       <div className="modal-header">

@@ -143,15 +143,6 @@
   border-top: 1px solid var(--app-border);
   color: var(--app-ink);
 }
-.header-menu-back {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin: 12px 18px 0;
-  padding: 8px;
-  color: var(--app-accent);
-}
 .header-menu-site-info {
   display: none;
 }
@@ -563,6 +554,17 @@
 @media (max-width: 1000px) and (hover: hover) and (pointer: fine) {
   .header-inner .header-navigation .header-icon-button:hover {
     background: #e9edf1;
+  }
+}
+@media (max-width: 760px) {
+  .saved-stations-items {
+    overflow-x: auto;
+    padding: 5px;
+    margin: -5px;
+    scrollbar-width: thin;
+  }
+  .saved-stations-list {
+    display: contents;
   }
 }
 @media (max-width: 560px) {

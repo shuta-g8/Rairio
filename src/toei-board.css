@@ -434,29 +434,29 @@
   overflow: clip visible;
 }
 .route-card.toei-board .departure-row[data-flip] {
-  backface-visibility: hidden;
   transform-origin: center;
 }
+/* Keep the row readable if the CSS animation finishes before the data swap. */
 .route-card.toei-board .departure-row[data-flip='out'] {
-  animation: toei-row-flip-out var(--toei-flip-half-duration) linear both;
+  animation: toei-row-flip-out var(--toei-flip-half-duration) linear;
 }
 .route-card.toei-board .departure-row[data-flip='in'] {
-  animation: toei-row-flip-in var(--toei-flip-half-duration) linear both;
+  animation: toei-row-flip-in var(--toei-flip-half-duration) linear;
 }
 @keyframes toei-row-flip-out {
   from {
-    transform: perspective(900px) rotateX(0deg);
+    transform: scaleY(1);
   }
   to {
-    transform: perspective(900px) rotateX(-90deg);
+    transform: scaleY(0);
   }
 }
 @keyframes toei-row-flip-in {
   from {
-    transform: perspective(900px) rotateX(90deg);
+    transform: scaleY(0);
   }
   to {
-    transform: perspective(900px) rotateX(0deg);
+    transform: scaleY(1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -622,13 +622,12 @@
   flex-shrink: 0;
   color: #dce96e;
   font-family: var(--font-bold);
-  font-size: 1.65cqw;
+  font-size: 2.6cqw;
   line-height: 1.3;
   white-space: nowrap;
 }
 .toei-destination-heading[data-terminal] > .toei-destination-via {
   color: #fff;
-  font-size: 2.6cqw;
 }
 .departure-row.first
   .toei-destination[data-line-via]
@@ -813,11 +812,6 @@
 .toei-row-note > .toei-fit-text {
   display: block;
   width: max-content;
-}
-.route-card.toei-board .next-day {
-  padding: 0;
-  border: 0;
-  font-size: 0.85cqw;
 }
 .toei-board-notice {
   display: flex;

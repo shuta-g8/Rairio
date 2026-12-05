@@ -7,9 +7,11 @@
   --toei-map-node-size: 2cqw;
   --toei-map-line-center: calc(var(--toei-map-line-bottom) + var(--toei-map-line-height) / 2);
   --toei-map-line-top: calc(var(--toei-map-line-bottom) + var(--toei-map-line-height));
-  --toei-map-cut-width: 0.8cqw;
-  --toei-map-start-cut-offset: -1cqw;
-  --toei-map-chevron-depth: calc(var(--toei-map-cut-width) * 0.6);
+  /* Equal rise and run keep both sides of the chevron at 45 degrees. */
+  --toei-map-chevron-depth: calc(var(--toei-map-line-height) / 2);
+  --toei-map-cut-width: calc(var(--toei-map-chevron-depth) + 0.32cqw);
+  --toei-map-start-cut-offset: calc(-0.6cqw - var(--toei-map-cut-width) / 2);
+  --toei-map-end-cut-gap: 0.4cqw;
   --toei-map-branch-center: 3cqw;
   --toei-map-branch-bottom: var(--toei-map-line-top);
   --toei-map-branch-stroke: 0.1cqw;
@@ -60,6 +62,10 @@
   min-width: 0;
 }
 .toei-stop-information[data-direction='left'] {
+  --toei-map-left-end-cut-offset: calc(
+    var(--toei-map-node-center) - var(--toei-map-node-size) / 2 - var(--toei-map-cut-width) -
+      var(--toei-map-end-cut-gap)
+  );
   padding-right: 2cqw;
   padding-left: 2cqw;
 }
@@ -70,7 +76,7 @@
   direction: ltr;
 }
 .toei-stop-information[data-direction='left'] .toei-stop-diagram > li::after {
-  left: calc(var(--toei-map-node-center) - var(--toei-map-node-size) / 2 - 1.2cqw);
+  left: var(--toei-map-left-end-cut-offset);
   right: auto;
   transform: scaleX(-1);
 }
@@ -85,7 +91,7 @@
 .toei-stop-information[data-direction='left']:not([data-terminal])
   .toei-stop-diagram
   > li:last-child::before {
-  left: -1.2cqw;
+  left: calc(var(--toei-map-left-end-cut-offset) - var(--toei-map-end-cut-gap));
   clip-path: polygon(
     var(--toei-map-chevron-depth) 0,
     100% 0,
@@ -134,7 +140,7 @@
   z-index: 1;
   content: '';
   position: absolute;
-  right: 0.4cqw;
+  right: var(--toei-map-end-cut-gap);
   bottom: var(--toei-map-line-bottom);
   width: var(--toei-map-cut-width);
   height: var(--toei-map-line-height);
@@ -294,7 +300,7 @@
   line-height: 1.15;
 }
 .toei-meguro-gap .toei-meguro-cut {
-  left: -0.35cqw;
+  left: calc(0.05cqw - var(--toei-map-cut-width) / 2);
 }
 .toei-meguro-dots {
   position: absolute;

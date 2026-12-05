@@ -29,6 +29,7 @@ export function ToeiDepartureRank({
   useLayoutEffect(() => {
     const main = mainRef.current!;
     const reading = readingRef.current!;
+    const rank = main.parentElement!;
     const row = main.closest<HTMLElement>('.departure-type')!;
     const badge = row.querySelector<HTMLElement>('.train-type');
     const name = badge?.querySelector<HTMLElement>('.toei-type-name > .toei-fit-text');
@@ -52,15 +53,21 @@ export function ToeiDepartureRank({
         if (Number.isFinite(scale)) reading.style.setProperty('--toei-rank-width', String(scale));
       } else reading.style.removeProperty('--toei-rank-width');
 
+      const mainInk = toeiTextInk(main);
+      const readingInk = toeiTextInk(reading);
       let upper = 0;
       let lower = 0;
       if (order === 1) {
-        const frame = badge ?? main.parentElement!;
+        const frame = badge ?? rank;
         const frameTop = top(frame);
         const height = frame.offsetHeight;
         const inset = Math.max(1.5, height * 0.06);
-        upper = frameTop + inset - top(main) - toeiTextInk(main).top;
-        lower = frameTop + height - inset - top(reading) - toeiTextInk(reading).bottom;
+        const inkHeight = mainInk.bottom - mainInk.top + readingInk.bottom - readingInk.top;
+        const gap = height - 2 * inset - inkHeight;
+        // Leave narrow rows alone when their letters already nearly touch.
+        const snugInset = inset + Math.min(height * 0.02, Math.max(0, (gap - 0.5) / 2));
+        upper = frameTop + snugInset - top(main) - mainInk.top;
+        lower = frameTop + height - snugInset - top(reading) - readingInk.bottom;
       } else if (name && label) {
         const kanji = [...name.childNodes]
           .filter(
@@ -69,8 +76,15 @@ export function ToeiDepartureRank({
           )
           .map((node) => node.textContent)
           .join('');
-        upper = top(name) + toeiTextInk(name, kanji).top - top(main) - toeiTextInk(main).top;
-        lower = top(label) + toeiTextInk(label).bottom - top(reading) - toeiTextInk(reading).bottom;
+        upper = top(name) + toeiTextInk(name, kanji).top - top(main) - mainInk.top;
+        lower = top(label) + toeiTextInk(label).bottom - top(reading) - readingInk.bottom;
+      } else if (!badge) {
+        // Use the configured gap between glyphs when no type badge supplies alignment.
+        const gap = parseFloat(getComputedStyle(rank).rowGap);
+        const readingTop = top(reading) + readingInk.top;
+        const mainBottom = top(main) + mainInk.bottom;
+        upper = Math.max(0, (readingTop - mainBottom - gap) / 2);
+        lower = -upper;
       }
       main.style.setProperty('--toei-rank-shift', `${upper}px`);
       reading.style.setProperty('--toei-rank-shift', `${lower}px`);

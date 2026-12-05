@@ -8,7 +8,6 @@ import {
   departurePresentation,
   departureTimestamp,
   japanDate,
-  isFutureJapanDate,
   japanHour,
   nextDepartures,
   remaining,
@@ -18,19 +17,6 @@ import {
 import type { Route } from '../src/types.ts';
 
 const train = (time: string, destination = 'テスト行先') => ({ time, destination, type: '普通' });
-
-test('翌日表示はJSTで未来の日付だけに付け、前日の残留案内には付けない', () => {
-  const now = new Date('2026-11-13T00:00:02+09:00');
-  assert.equal(isFutureJapanDate(Date.parse('2026-11-12T23:59:00+09:00'), now), false);
-  assert.equal(isFutureJapanDate(Date.parse('2026-11-13T00:10:00+09:00'), now), false);
-  assert.equal(
-    isFutureJapanDate(
-      Date.parse('2026-11-13T00:10:00+09:00'),
-      new Date('2026-11-12T23:59:59+09:00'),
-    ),
-    true,
-  );
-});
 
 test('照合済みの接近・遠方を予定時刻より優先し、未取得なら時刻表へ戻す', () => {
   const timestamp = Date.parse('2026-10-23T12:00:00+09:00');

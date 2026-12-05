@@ -40,6 +40,14 @@
 .hero-stage[data-logo-complete] .hero-copy {
   animation: hero-copy-exit var(--hero-copy-exit-duration) var(--hero-logo-hold) ease forwards;
 }
+.hero-stage[data-skip-intro] .hero-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+}
 .hero-headline {
   display: flex;
   flex-direction: column;
@@ -129,6 +137,10 @@
 }
 .hero-stage[data-logo-complete] .hero-operations {
   animation: hero-status-enter 0.5s var(--hero-status-delay) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.hero-stage[data-skip-intro] .hero-operations {
+  opacity: 1;
+  visibility: visible;
 }
 .hero-operations-heading {
   display: flex;
@@ -461,7 +473,7 @@
   .hero-operation-copy {
     display: none;
   }
-  .hero-copy {
+  .hero-stage:not([data-skip-intro]) .hero-copy {
     /* SVG descendants explicitly set visibility; hide the composed intro too. */
     visibility: hidden;
     opacity: 0;

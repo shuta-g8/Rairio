@@ -86,7 +86,13 @@ export default function App() {
     change: savedStationChange,
   } = useSavedStations();
   const [useServerBoard] = useState(usesServerDepartureBoard);
-  const [boardMode, setBoardMode] = useState(loadBoardMode);
+  const [phoneLayout] = useState(
+    () =>
+      window.matchMedia(
+        '(max-width: 560px), (max-height: 560px) and (orientation: landscape) and (pointer: coarse)',
+      ).matches,
+  );
+  const [boardMode, setBoardMode] = useState(() => loadBoardMode(phoneLayout ? 'default' : 'toei'));
   const changeBoardMode = useCallback((mode: BoardMode) => {
     setBoardMode(mode);
     saveBoardMode(mode);
@@ -224,7 +230,7 @@ export default function App() {
         onRemoveStation={removeStation}
       />
       <main>
-        <Hero operations={operations} />
+        <Hero operations={operations} skipIntro={phoneLayout} />
         <div className="page-shell">
           <ConnectionStatus online={operations.online} />
           <nav className="app-view-tabs" aria-label="案内の切り替え">

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import type { Route } from '../types';
 import type { LineOperation } from '../../shared/railways';
@@ -148,7 +148,10 @@ export function ToeiDepartureBoard({
     shownTrain,
     shownTrain ? (attention ? 'approaching' : 'normal') : undefined,
   );
-  const direction = toeiDestinationTranslation(toeiBoardDestination(route), 'en');
+  const direction = useMemo(
+    () => toeiDestinationTranslation(toeiBoardDestination(route), 'en'),
+    [route],
+  );
   function renderRow({ departure, phase }: typeof firstFlip, index: number) {
     if (!departure) return;
     return 'kind' in departure ? (

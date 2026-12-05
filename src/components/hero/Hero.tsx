@@ -10,7 +10,13 @@ import LogoAnimation from '../LogoAnimation';
 import { HERO_LOGO_DELAY, HERO_LOGO_DURATION } from './timing';
 import { HeroOperations } from './HeroOperations';
 import { HeroOperationText } from './HeroOperationText';
-export function Hero({ operations }: { operations: OperationsData }) {
+export function Hero({
+  operations,
+  skipIntro,
+}: {
+  operations: OperationsData;
+  skipIntro: boolean;
+}) {
   const now = useClock();
   const previous = operationsArePrevious(operations, now);
   return (
@@ -21,6 +27,7 @@ export function Hero({ operations }: { operations: OperationsData }) {
             snapshot={operations.snapshot}
             loading={operations.loading}
             previous={previous}
+            skipIntro={skipIntro}
           />
           <HeroRails />
           <HeroClock now={now} />
@@ -78,26 +85,36 @@ const HeroStage = memo(function HeroStage({
   snapshot,
   loading,
   previous,
+  skipIntro,
 }: {
   snapshot: OperationsSnapshot | null;
   loading: boolean;
   previous: boolean;
+  skipIntro: boolean;
 }) {
   const [complete, setComplete] = useState(false);
   const finishLogo = useCallback(() => setComplete(true), []);
   return (
-    <div className="hero-stage" data-logo-complete={complete ? '' : undefined}>
+    <div
+      className="hero-stage"
+      data-logo-complete={complete ? '' : undefined}
+      data-skip-intro={skipIntro ? '' : undefined}
+    >
       <div className="hero-copy">
         <h1 className="hero-headline" aria-label={APP_NAME}>
-          <LogoAnimation
-            className="hero-logo"
-            width="min(var(--hero-logo-width), 90%)"
-            duration={HERO_LOGO_DURATION}
-            delay={HERO_LOGO_DELAY}
-            color="currentColor"
-            decorative
-            onComplete={finishLogo}
-          />
+          {skipIntro ? (
+            APP_NAME
+          ) : (
+            <LogoAnimation
+              className="hero-logo"
+              width="min(var(--hero-logo-width), 90%)"
+              duration={HERO_LOGO_DURATION}
+              delay={HERO_LOGO_DELAY}
+              color="currentColor"
+              decorative
+              onComplete={finishLogo}
+            />
+          )}
         </h1>
       </div>
       <HeroOperations snapshot={snapshot} loading={loading} previous={previous} />

@@ -109,12 +109,12 @@ export function useToeiTextFit(contentKey: string) {
         resetToeiText(translation);
         const heightScale =
           translations.dataset.lines === '2' ? fitTwoLineTranslation(root, texts, translation) : 1;
-        const lines = readToeiTextLines(translation, true);
+        const { normal, widths } = toeiTextWidths(readToeiTextLines(translation, true));
         const available = translations.clientWidth;
-        const width = selectToeiTextWidth(toeiTextWidths(lines), available / heightScale);
+        const width = selectToeiTextWidth(widths, available / heightScale);
         translation.style.width = 'max-content';
         const naturalWidth = translation.offsetWidth;
-        const measured = applyToeiTextWidth(translation, lines, width, true);
+        const measured = applyToeiTextWidth(translation, normal, width, true);
         const unscaled = Math.max(naturalWidth, (measured * 100) / width);
         const scale = Math.min((width / 100) * heightScale, available / Math.max(1, unscaled));
         translation.style.setProperty('--toei-text-scale', String(scale));

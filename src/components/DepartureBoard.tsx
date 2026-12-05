@@ -7,7 +7,6 @@ import type { LineOperation } from '../../shared/railways';
 import {
   DEPARTURE_PROGRESS_MS,
   departurePresentation,
-  isFutureJapanDate,
   remaining,
   type DeparturePresentation,
 } from '../lib/time';
@@ -130,11 +129,10 @@ export function DepartureRow({
   showStatus = true,
   destinationContent,
   rankContent,
-  showRank = true,
+  showRank = false,
   typeContent,
   typeAppearance,
   showType = true,
-  showNextDay = true,
   trailingContent,
   presentation,
   flip,
@@ -150,13 +148,11 @@ export function DepartureRow({
   typeContent?: ReactNode;
   typeAppearance?: { name: string; color: string };
   showType?: boolean;
-  showNextDay?: boolean;
   trailingContent?: ReactNode;
   presentation?: DeparturePresentation;
   flip?: 'out' | 'in';
 }) {
   const isYamanote = route.line.includes('山手線');
-  const tomorrow = isFutureJapanDate(departure.timestamp, now);
   const railwayId =
     route.railwayId || ({ A: 'Asakusa', I: 'Mita', S: 'Shinjuku' }[lineSymbol(route.line)] ?? '');
   const typeName = typeAppearance?.name ?? trainTypeName(departure.type, railwayId);
@@ -189,18 +185,19 @@ export function DepartureRow({
           yamanoteDirection={isYamanote ? route.direction : undefined}
         />
       )}
-      {!isYamanote && (
+      {(!isYamanote || showStatus) && (
         <div className="departure-time">
-          <time dateTime={new Date(departure.timestamp).toISOString()}>{departure.time}</time>
-          {tomorrow && showNextDay && <span className="next-day">翌日</span>}
+          {!isYamanote && (
+            <time dateTime={new Date(departure.timestamp).toISOString()}>{departure.time}</time>
+          )}
+          {showStatus && (
+            <div className="departure-status">
+              <DepartureStatus departure={departure} now={now} presentation={presentation} />
+            </div>
+          )}
         </div>
       )}
       {trailingContent}
-      {showStatus && (
-        <div className="departure-status">
-          <DepartureStatus departure={departure} now={now} presentation={presentation} />
-        </div>
-      )}
     </div>
   );
 }
@@ -228,21 +225,20 @@ export function RouteCard({
     first && (presentations?.[0] ?? presentation ?? departurePresentation(first.timestamp, now));
   useDepartureDisplayDiagnostics(source, route, first, firstPresentation?.kind);
   return (
-    <article className="route-card" style={{ '--line-color': route.color } as CSSProperties}>
+    <article
+      className="route-card default-board"
+      style={{ '--line-color': route.color } as CSSProperties}
+    >
       <RouteHeading route={route} operation={operation} previous={previous} />
       <div className="departures">
         <div className="departure-columns" aria-hidden="true">
           <span>種別</span>
           <span>行先</span>
           <span>時刻</span>
-          <span>発車案内</span>
         </div>
         {board.kind === 'ended' && (
           <>
             <div className="departure-row first service-ended-row">
-              <div className="departure-type">
-                <span className="departure-rank">先発</span>
-              </div>
               <p className="service-ended" role="status">
                 <ClockIcon size={18} aria-hidden="true" />
                 本日の運転は終了しました。
@@ -267,9 +263,7 @@ export function RouteCard({
         )}
       </div>
       {display.arrivalEstimate && (
-        <p className="journey-data-note">
-          先発列車の駅付近への到着予測　{display.arrivalEstimate}頃
-        </p>
+        <p className="journey-data-note">列車の駅付近への到着予測　{display.arrivalEstimate}頃</p>
       )}
       <button className="full-timetable" onClick={onOpen}>
         <CalendarDotsIcon size={15} aria-hidden="true" />

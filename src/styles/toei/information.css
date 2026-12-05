@@ -15,7 +15,6 @@
   width: max-content;
   animation: toei-information-scroll var(--toei-information-duration, 90s) linear infinite;
   animation-delay: var(--toei-information-delay, 0s);
-  animation-timing-function: linear(0, 1 var(--toei-information-scroll-end, 97%), 1);
 }
 .toei-information-sequence {
   display: flex;
@@ -64,7 +63,8 @@
     transform: translateX(var(--toei-information-start, 100cqw));
   }
   to {
-    transform: translateX(-100%);
+    /* Continue beyond the clipped edge for the blank interval at the same speed. */
+    transform: translateX(calc(-100% - var(--toei-information-pause-distance, 30cqw)));
   }
 }
 @media (prefers-reduced-motion: reduce) {

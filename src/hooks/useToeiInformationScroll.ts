@@ -11,20 +11,35 @@ export function useToeiInformationScroll(contentKey: string, continuous = false)
   useLayoutEffect(() => {
     const root = viewport.current!;
     const text = sequence.current!;
+    const board = root.closest<HTMLElement>('.toei-board')!;
     informationEpoch ??= Date.now();
     const elapsed = continuous ? (Date.now() - informationEpoch) / 1000 : 0;
+    let previousWidth = 0;
+    let previousViewport = 0;
+    let previousText = 0;
     const measure = () => {
-      const boardWidth = root.closest('.toei-board')!.getBoundingClientRect().width;
+      const boardWidth = board.getBoundingClientRect().width;
       const viewportWidth = root.clientWidth;
-      const distance = viewportWidth + text.getBoundingClientRect().width;
-      const scrollSeconds = distance / (boardWidth * BOARD_WIDTHS_PER_SECOND);
-      const duration = scrollSeconds + REPEAT_PAUSE_SECONDS;
+      const textWidth = text.getBoundingClientRect().width;
+      if (
+        !boardWidth ||
+        !viewportWidth ||
+        (previousWidth === boardWidth &&
+          previousViewport === viewportWidth &&
+          previousText === textWidth)
+      )
+        return;
+      previousWidth = boardWidth;
+      previousViewport = viewportWidth;
+      previousText = textWidth;
+      const speed = boardWidth * BOARD_WIDTHS_PER_SECOND;
+      const duration = (viewportWidth + textWidth) / speed + REPEAT_PAUSE_SECONDS;
       root.style.setProperty('--toei-information-start', `${viewportWidth}px`);
       root.style.setProperty('--toei-information-duration', `${duration}s`);
       root.style.setProperty('--toei-information-delay', `${-(elapsed % duration)}s`);
       root.style.setProperty(
-        '--toei-information-scroll-end',
-        `${(scrollSeconds / duration) * 100}%`,
+        '--toei-information-pause-distance',
+        `${speed * REPEAT_PAUSE_SECONDS}px`,
       );
     };
     measure();

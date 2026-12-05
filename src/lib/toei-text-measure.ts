@@ -128,19 +128,20 @@ function naturalWidth(lines: ToeiTextLines) {
 export function toeiTextWidths(lines: ToeiTextLines) {
   const normal = naturalWidth(lines);
   const padding = lines.length ? TEXT_WIDTH_PADDING : 0;
-  return Object.fromEntries(
+  const widths = Object.fromEntries(
     TOEI_TEXT_WIDTHS.map((width) => [width, (normal * width) / 100 + padding]),
   ) as Record<ToeiTextWidth, number>;
+  return { normal, widths };
 }
 
 export function applyToeiTextWidth(
   element: HTMLElement,
-  lines: ToeiTextLines,
+  normal: number,
   width: ToeiTextWidth,
   multiline = false,
 ) {
   const scale = width / 100;
-  const measured = naturalWidth(lines) * scale + TEXT_WIDTH_PADDING;
+  const measured = normal * scale + TEXT_WIDTH_PADDING;
   if (width !== 100) element.setAttribute('data-toei-width', String(width));
   element.style.setProperty('--toei-text-scale', String(scale));
   element.style.width = `${multiline ? measured / scale : measured}px`;

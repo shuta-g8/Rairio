@@ -90,8 +90,12 @@ test('保存形式を変えず、JSONの破損・異なる形式・欠落を拒�
       assert.equal(loadPreferredStation(), undefined);
       values.set('rairio:station:v1', 'yokohama');
       assert.equal(loadPreferredStation(), undefined);
+      values.set('rairio:station:v1', 'daimon');
+      assert.equal(loadPreferredStation(), undefined);
+      values.set('rairio:station:v1', 'sugamo');
+      assert.equal(loadPreferredStation(), 'sugamo');
       savePreferredStation('shimbashi');
-      assert.equal(values.get('rairio:station:v1'), 'shimbashi');
+      assert.equal(values.get('rairio:station:v2'), 'shimbashi');
       assert.equal(loadPreferredStation(), 'shimbashi');
     },
   );

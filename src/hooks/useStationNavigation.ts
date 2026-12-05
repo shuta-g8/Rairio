@@ -6,12 +6,11 @@ import { useNearbyStation } from './useNearbyStation';
 const DEFAULT_STATION_ID = 'shinjuku';
 
 function stationFromLocation() {
-  return stationFromSearch(window.location.search) ?? loadPreferredStation();
+  return stationFromSearch(window.location.search) ?? loadPreferredStation() ?? DEFAULT_STATION_ID;
 }
 
 export function useStationNavigation(onNavigate: () => void) {
-  const [initialStation] = useState(stationFromLocation);
-  const [stationId, setStationId] = useState(initialStation ?? DEFAULT_STATION_ID);
+  const [stationId, setStationId] = useState(stationFromLocation);
 
   const navigate = useCallback(
     (id: string, mode: 'push' | 'replace') => {
@@ -25,18 +24,24 @@ export function useStationNavigation(onNavigate: () => void) {
         );
       }
       setStationId(id);
-      savePreferredStation(id);
       onNavigate();
     },
     [onNavigate],
   );
 
-  const chooseNearby = useCallback((id: string) => navigate(id, 'replace'), [navigate]);
-  const nearby = useNearbyStation(chooseNearby, initialStation === undefined);
+  const chooseNearby = useCallback(
+    (id: string) => {
+      savePreferredStation(id);
+      navigate(id, 'replace');
+    },
+    [navigate],
+  );
+  const nearby = useNearbyStation(chooseNearby);
   const cancelNearby = nearby.cancel;
   const changeStation = useCallback(
     (id: string) => {
       cancelNearby();
+      savePreferredStation(id);
       navigate(id, 'push');
     },
     [navigate, cancelNearby],
@@ -45,11 +50,11 @@ export function useStationNavigation(onNavigate: () => void) {
   useEffect(() => {
     const followUrl = () => {
       cancelNearby();
-      navigate(stationFromLocation() ?? DEFAULT_STATION_ID, 'replace');
+      navigate(stationFromLocation(), 'replace');
     };
     // Include the station in the first entry, so Back restores that entry's
     // station rather than reading the preference saved by a later selection.
-    navigate(stationFromLocation() ?? DEFAULT_STATION_ID, 'replace');
+    navigate(stationFromLocation(), 'replace');
     window.addEventListener('popstate', followUrl);
     return () => window.removeEventListener('popstate', followUrl);
   }, [navigate, cancelNearby]);

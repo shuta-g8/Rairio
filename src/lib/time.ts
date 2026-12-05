@@ -24,11 +24,6 @@ export function japanDate(now: Date): string {
   return new Date(now.getTime() + JST).toISOString().slice(0, 10);
 }
 
-/** Compare civil dates in JST, including retained announcements from yesterday. */
-export function isFutureJapanDate(timestamp: number, now: Date): boolean {
-  return japanDate(new Date(timestamp)) > japanDate(now);
-}
-
 export function japanHour(now: Date): number {
   return new Date(now.getTime() + JST).getUTCHours();
 }

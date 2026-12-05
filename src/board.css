@@ -30,9 +30,18 @@
   background-size: 4px 4px;
 }
 .route-card {
-  --board-columns: minmax(64px, 0.9fr) minmax(0, 1.6fr) 88px minmax(112px, 1.15fr);
-  --board-gap: 12px;
   color: #fff;
+}
+.default-board {
+  --board-type-width: 80px;
+  --board-time-width: 88px;
+  --board-columns: var(--board-type-width) minmax(0, 0.97fr) var(--board-time-width);
+  --board-gap: 12px;
+  --board-destination-size: 19px;
+  --board-primary-destination-size: 24px;
+}
+.default-board :is(.departure-row, .departure-columns) {
+  grid-template-areas: 'type destination time';
 }
 .route-card .departure-row,
 .departure-columns {
@@ -48,6 +57,7 @@
   border-top: 1px solid #273229;
 }
 .departure-columns > span:last-child {
+  grid-area: time;
   text-align: center;
 }
 .route-card .departure-row {
@@ -68,17 +78,17 @@
   padding: 6px 10px;
 }
 .route-card .first .destination-name {
-  font-size: 17px;
+  font-size: var(--board-primary-destination-size, 17px);
 }
 .route-card .first .departure-time time {
   font-size: 34px;
 }
 .route-card .first .countdown strong {
-  font-size: 27px;
+  font-size: 16px;
 }
 .route-card .first .arrival-announcement,
 .route-card .first .departure-announcement {
-  font-size: 14px;
+  font-size: 12px;
 }
 .route-card .departure-type {
   display: flex;
@@ -115,8 +125,11 @@
 .departure-destination {
   min-width: 0;
 }
-.yamanote-destination {
-  grid-column: 2 / 4;
+.default-board .departure-type {
+  grid-area: type;
+}
+.default-board .departure-destination {
+  grid-area: destination;
 }
 .bilingual-destination {
   display: grid;
@@ -157,7 +170,7 @@
 }
 .destination-name {
   color: #fff;
-  font-size: 14px;
+  font-size: var(--board-destination-size, 14px);
   font-family: var(--font-bold);
   line-height: 1.65;
   overflow-wrap: anywhere;
@@ -185,6 +198,10 @@
   align-items: flex-start;
   gap: 5px;
 }
+.default-board .departure-time {
+  grid-area: time;
+  align-items: flex-end;
+}
 .departure-time time {
   color: #fff;
   font-size: 29px;
@@ -194,28 +211,24 @@
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum';
 }
-.route-card .next-day {
-  color: #fff;
-  border-color: #617365;
-  font-size: 8px;
-}
 .departure-status {
-  min-width: 0;
+  width: 100%;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  min-height: 46px;
+}
+.departure-status:empty {
+  display: none;
 }
 .route-card .countdown {
   max-width: 100%;
   color: #fff;
-  padding: 9px 0;
-  text-align: center;
+  text-align: right;
   word-break: keep-all;
   line-height: 1;
 }
 .route-card .countdown strong {
-  font-size: 23px;
+  font-size: 14px;
   font-family: var(--font-bold);
   letter-spacing: -0.6px;
   font-variant-numeric: tabular-nums;
@@ -234,7 +247,7 @@
   background: #1c2b1b;
 }
 .service-ended {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   min-width: 0;
   overflow-wrap: anywhere;
   margin: 0;
@@ -259,10 +272,8 @@
 .departure-announcement {
   display: block;
   align-content: center;
-  text-align: center;
-  min-height: 46px;
+  text-align: right;
   width: 100%;
-  padding: 5px 0;
   color: #fff;
   font-size: 12px;
   font-family: var(--font-bold);
@@ -282,12 +293,12 @@
 .departure-progress {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 28px;
+  height: 28px;
 }
 .departure-progress svg {
-  width: 40px;
-  height: 40px;
+  width: 28px;
+  height: 28px;
   transform: rotate(-90deg);
 }
 .departure-progress circle {
@@ -339,27 +350,18 @@
 }
 
 @media (max-width: 1050px) {
-  .route-card {
-    --board-columns: minmax(52px, 0.8fr) minmax(0, 1.5fr) 74px minmax(94px, 1.1fr);
+  .default-board {
+    --board-type-width: 60px;
+    --board-time-width: 74px;
     --board-gap: 8px;
-  }
-  .route-card .first .destination-name {
-    font-size: 15px;
+    --board-destination-size: 17px;
+    --board-primary-destination-size: 21px;
   }
   .route-card .first .departure-time time {
     font-size: 29px;
   }
-  .route-card .first .countdown strong {
-    font-size: 24px;
-  }
   .departure-time time {
     font-size: 25px;
-  }
-  .destination-name {
-    font-size: 12px;
-  }
-  .route-card .countdown strong {
-    font-size: 20px;
   }
   .arrival-announcement,
   .departure-announcement {
@@ -367,27 +369,18 @@
   }
 }
 @media (max-width: 760px) {
-  .route-card {
-    --board-columns: minmax(62px, 0.85fr) minmax(0, 1.7fr) 88px minmax(118px, 1.1fr);
+  .default-board {
+    --board-type-width: 72px;
+    --board-time-width: 88px;
     --board-gap: 12px;
-  }
-  .route-card .first .destination-name {
-    font-size: 17px;
+    --board-destination-size: 19px;
+    --board-primary-destination-size: 24px;
   }
   .route-card .first .departure-time time {
     font-size: 34px;
   }
-  .route-card .first .countdown strong {
-    font-size: 27px;
-  }
   .departure-time time {
     font-size: 29px;
-  }
-  .destination-name {
-    font-size: 14px;
-  }
-  .route-card .countdown strong {
-    font-size: 23px;
   }
   .arrival-announcement,
   .departure-announcement {
@@ -395,9 +388,12 @@
   }
 }
 @media (max-width: 560px) {
-  .route-card {
-    --board-columns: minmax(44px, 0.7fr) minmax(0, 1.4fr) 64px 94px;
+  .default-board {
+    --board-type-width: 54px;
+    --board-time-width: 68px;
     --board-gap: 7px;
+    --board-destination-size: 16px;
+    --board-primary-destination-size: 20px;
   }
   .route-card .departure-row {
     padding: 18px 0;
@@ -411,14 +407,8 @@
     font-size: 12px;
     padding: 5px 6px;
   }
-  .route-card .first .destination-name {
-    font-size: 14px;
-  }
   .route-card .first .departure-time time {
     font-size: 25px;
-  }
-  .route-card .first .countdown strong {
-    font-size: 22px;
   }
   .route-card .train-type {
     font-size: 10px;
@@ -431,22 +421,15 @@
     font-size: 22px;
     letter-spacing: -0.4px;
   }
-  .destination-name {
-    font-size: 11px;
-  }
   .destination-name small {
     font-size: 8px;
   }
   .route-card .platform {
     font-size: 8px;
   }
-  .route-card .countdown strong {
-    font-size: 20px;
-  }
   .arrival-announcement,
   .departure-announcement {
     font-size: 11px;
-    padding: 5px 0;
   }
   .route-card .route-card-heading {
     min-height: 109px;
