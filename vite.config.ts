@@ -29,6 +29,8 @@ export default defineConfig({
     },
   ],
   server: {
+    // Scratch checkouts can contain tsconfig.json; Vite would reload every open page.
+    watch: { ignored: ['**/.cache/**'] },
     fs: {
       deny: [
         '.env',

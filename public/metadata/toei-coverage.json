@@ -1,6 +1,6 @@
 {
-  "fetchedAt": "2026-12-05T15:33:39.915Z",
-  "generatedAt": "2026-12-05T15:33:42.087Z",
+  "fetchedAt": "2026-12-08T02:03:38.309Z",
+  "generatedAt": "2026-12-08T02:03:40.823Z",
   "asakusaTimetableEdition": {
     "generation": 3,
     "active": "asakusa-2026-11-21"
@@ -50,72 +50,72 @@
   "sources": [
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:StationTimetable?odpt:operator=odpt.Operator:Toei",
-      "fetchedAt": "2026-12-05T15:33:39.915Z",
+      "fetchedAt": "2026-12-08T02:03:38.309Z",
       "sha256": "10f0800a1295b14101112d2c0372e4982d8dd5649040081d46a9776f457ca857"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:Station?odpt:operator=odpt.Operator:Toei",
-      "fetchedAt": "2026-12-05T15:33:40.058Z",
+      "fetchedAt": "2026-12-08T02:03:38.458Z",
       "sha256": "dcf17c03668fb2021811553f97dffcb7f0958beab1df748fb3857beae9def7bf"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:Railway?odpt:operator=odpt.Operator:Toei",
-      "fetchedAt": "2026-12-05T15:33:40.119Z",
+      "fetchedAt": "2026-12-08T02:03:38.523Z",
       "sha256": "2bdfb82cf5f33c2f440981158df6701fbe6b25c45cb77b61304205978c44c691"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:TrainType?odpt:operator=odpt.Operator:Toei",
-      "fetchedAt": "2026-12-05T15:33:40.181Z",
+      "fetchedAt": "2026-12-08T02:03:38.582Z",
       "sha256": "2b54cbf8cf0ce9c0af21e5ed390221c9b8bce00ebaee4308a296c035eb404e4c"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:RailDirection?odpt:operator=odpt.Operator:Toei",
-      "fetchedAt": "2026-12-05T15:33:40.241Z",
+      "fetchedAt": "2026-12-08T02:03:38.641Z",
       "sha256": "7e700eb02a243a1970f1e877324a7c4a906f3ad0994b089f4c40b9df618589c9"
     },
     {
       "url": "https://www.opendata.metro.tokyo.lg.jp/kotsu/080_001b.csv",
-      "fetchedAt": "2026-12-05T15:33:40.332Z",
+      "fetchedAt": "2026-12-08T02:03:38.885Z",
       "sha256": "8800e11685b525450a0307236fc1d321a19582be564ead551938f636cbdfaba0"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:TrainTimetable?odpt:operator=odpt.Operator:Toei&odpt:railway=odpt.Railway:Toei.Asakusa&odpt:calendar=odpt.Calendar:Weekday",
-      "fetchedAt": "2026-12-05T15:33:40.496Z",
-      "sha256": "ccacd30bb493b97335656228d8c9f60360df3f485f84c7059cf5510dd42de67f"
+      "fetchedAt": "2026-12-08T02:03:39.088Z",
+      "sha256": "9766a5f03b4099074fc97fa633aa1eb650b46b518941fd4ad761a80f9cbbd938"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:TrainTimetable?odpt:operator=odpt.Operator:Toei&odpt:railway=odpt.Railway:Toei.Asakusa&odpt:calendar=odpt.Calendar:SaturdayHoliday",
-      "fetchedAt": "2026-12-05T15:33:40.697Z",
-      "sha256": "d0051924bb54bcaea1f48c2a522175e306fdac7f1239540f5357c77d98550d2c"
+      "fetchedAt": "2026-12-08T02:03:39.261Z",
+      "sha256": "71753031b6084c74603e8e85290b4ca5fbb8c9334b518f89a6970bd9af93883a"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:TrainTimetable?odpt:operator=odpt.Operator:Toei&odpt:railway=odpt.Railway:Toei.Mita&odpt:calendar=odpt.Calendar:Weekday",
-      "fetchedAt": "2026-12-05T15:33:40.914Z",
-      "sha256": "c29ea5d7a0a89ed7f5886cdd8f6b851652eae3385ebb21e40689321eb8207067"
+      "fetchedAt": "2026-12-08T02:03:39.436Z",
+      "sha256": "3ef9b3cb489c17314a01924a644d04d13db8cae647c7a82d16c2acd094702e82"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:TrainTimetable?odpt:operator=odpt.Operator:Toei&odpt:railway=odpt.Railway:Toei.Mita&odpt:calendar=odpt.Calendar:SaturdayHoliday",
-      "fetchedAt": "2026-12-05T15:33:41.093Z",
-      "sha256": "4bc826b9bd08e5b371a81d9b6483a0a8989ad1abc40ae0a63494e1b6ccde09be"
+      "fetchedAt": "2026-12-08T02:03:39.648Z",
+      "sha256": "eaee762deeb99f2b441c01e7134a338cb50c5a5b01a02365edd0d5b795837579"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:TrainTimetable?odpt:operator=odpt.Operator:Toei&odpt:railway=odpt.Railway:Toei.Shinjuku&odpt:calendar=odpt.Calendar:Weekday",
-      "fetchedAt": "2026-12-05T15:33:41.203Z",
+      "fetchedAt": "2026-12-08T02:03:39.816Z",
       "sha256": "6827e81189fbccecf77bbef23609b03903105e90cbd7cf2d6004a3440cf48d23"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:TrainTimetable?odpt:operator=odpt.Operator:Toei&odpt:railway=odpt.Railway:Toei.Shinjuku&odpt:calendar=odpt.Calendar:SaturdayHoliday",
-      "fetchedAt": "2026-12-05T15:33:41.363Z",
+      "fetchedAt": "2026-12-08T02:03:39.989Z",
       "sha256": "d469a665acf19f4ec5b42d2f2ccb23e806f901bcb07ab9e1d5b78be656b06852"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:TrainTimetable?odpt:operator=odpt.Operator:Toei&odpt:railway=odpt.Railway:Toei.Oedo&odpt:calendar=odpt.Calendar:Weekday",
-      "fetchedAt": "2026-12-05T15:33:41.559Z",
+      "fetchedAt": "2026-12-08T02:03:40.266Z",
       "sha256": "f483ad96776a478c206b31e7e634bc35e9787a09643ec9043c7d4bced712b161"
     },
     {
       "url": "https://api-public.odpt.org/api/v4/odpt:TrainTimetable?odpt:operator=odpt.Operator:Toei&odpt:railway=odpt.Railway:Toei.Oedo&odpt:calendar=odpt.Calendar:SaturdayHoliday",
-      "fetchedAt": "2026-12-05T15:33:41.812Z",
+      "fetchedAt": "2026-12-08T02:03:40.502Z",
       "sha256": "4497fbb7108c903d286dcec75139f8370823942bb17f948f11a4725bff0b82b1"
     }
   ]
