@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { OperationsSnapshot } from '../../../shared/railways';
 import { summarizeOperations } from '../../lib/operations';
+import { LoadingSpinner } from '../LoadingStatus';
 export const HeroOperationText = memo(function HeroOperationText({
   snapshot,
   loading,
@@ -12,15 +13,15 @@ export const HeroOperationText = memo(function HeroOperationText({
 }) {
   const summary = summarizeOperations(snapshot);
   let message = summary.text;
-  if (!snapshot && loading) message = '都営地下鉄の運行情報を確認しています。';
-  else if (snapshot && previous) {
-    message = `前回取得情報：${summary.text} ${loading ? '最新情報を確認中です。' : '最新情報は未確認です。'}`;
-  }
+  if (loading) message = '運行情報を確認しています。';
+  else if (snapshot && previous) message = `前回取得情報：${summary.text} 最新情報は未確認です。`;
   const viewport = useRef<HTMLParagraphElement>(null);
   const content = useRef<HTMLSpanElement>(null);
   const [scrollDistance, setScrollDistance] = useState(0);
+  const scrolling = !loading && scrollDistance > 0;
 
   useLayoutEffect(() => {
+    if (loading) return;
     const container = viewport.current!;
     const text = content.current!;
     const measure = () => {
@@ -34,25 +35,26 @@ export const HeroOperationText = memo(function HeroOperationText({
     observer.observe(container);
     observer.observe(text);
     return () => observer.disconnect();
-  }, [message]);
+  }, [loading, message]);
 
   return (
     <p
       ref={viewport}
       className="hero-operation-text"
-      data-state={summary.state}
-      data-scrolling={scrollDistance > 0 ? '' : undefined}
+      data-state={loading ? undefined : summary.state}
+      data-scrolling={scrolling ? '' : undefined}
       role="status"
       aria-atomic="true"
-      tabIndex={scrollDistance > 0 ? 0 : undefined}
+      tabIndex={scrolling ? 0 : undefined}
       title={message}
       style={{ '--operation-scroll-duration': `${scrollDistance / 40}s` } as CSSProperties}
     >
-      <span className="hero-operation-track" key={message}>
+      <span className={loading ? 'hero-operation-loading' : 'hero-operation-track'} key={message}>
+        {loading && <LoadingSpinner />}
         <span className="hero-operation-message" ref={content}>
           {message}
         </span>
-        {scrollDistance > 0 && (
+        {scrolling && (
           <span className="hero-operation-copy" aria-hidden="true">
             {message}
           </span>

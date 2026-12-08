@@ -434,29 +434,32 @@
   overflow: clip visible;
 }
 .route-card.toei-board .departure-row[data-flip] {
+  --toei-row-perspective: var(--toei-active-flip-perspective, var(--toei-flip-perspective, 50cqw));
   transform-origin: center;
 }
-/* Keep the row readable if the CSS animation finishes before the data swap. */
+/* Hold the old row edge-on until the data swap commits. */
 .route-card.toei-board .departure-row[data-flip='out'] {
-  animation: toei-row-flip-out var(--toei-flip-half-duration) linear;
+  animation: toei-row-flip-out var(--toei-flip-half-duration) linear forwards;
 }
 .route-card.toei-board .departure-row[data-flip='in'] {
   animation: toei-row-flip-in var(--toei-flip-half-duration) linear;
 }
 @keyframes toei-row-flip-out {
   from {
-    transform: scaleY(1);
+    transform: perspective(var(--toei-row-perspective)) rotateX(0deg);
   }
   to {
-    transform: scaleY(0);
+    transform: perspective(var(--toei-row-perspective)) rotateX(-90deg);
   }
 }
 @keyframes toei-row-flip-in {
   from {
-    transform: scaleY(0);
+    transform: perspective(var(--toei-row-perspective)) rotateX(90deg);
   }
+  /* Reach the resting transform before the JS deadline clears the animation. */
+  97%,
   to {
-    transform: scaleY(1);
+    transform: perspective(var(--toei-row-perspective)) rotateX(0deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,6 @@
 .toei-position-indicator {
   --toei-position-box-width: 14cqw;
+  --toei-position-blink-duration: 1s;
   position: relative;
   display: grid;
   grid-template-columns:
@@ -73,7 +74,7 @@
 }
 .toei-position-segment[data-active] .toei-position-arrow {
   fill: #fff;
-  animation: toei-position-arrow 1.2s steps(1, end) infinite;
+  animation: toei-position-arrow var(--toei-position-blink-duration) steps(1, end) infinite;
 }
 .toei-position-train-frame {
   position: absolute;
@@ -85,7 +86,7 @@
   border-radius: 0.5cqw;
   background: #030504;
   color: #fff;
-  animation: toei-position-train-frame 1.2s steps(1, end) infinite;
+  animation: toei-position-train-frame var(--toei-position-blink-duration) steps(1, end) infinite;
 }
 .toei-position-train {
   width: 3cqw;

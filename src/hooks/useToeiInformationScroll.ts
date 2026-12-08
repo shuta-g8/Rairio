@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 
-const BOARD_WIDTHS_PER_SECOND = 0.1;
+const BOARD_WIDTHS_PER_SECOND = 0.11;
 const REPEAT_PAUSE_SECONDS = 3;
 let informationEpoch: number | undefined;
 

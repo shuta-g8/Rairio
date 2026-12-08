@@ -53,7 +53,7 @@ export function toeiTextInk(element: HTMLElement, text?: string) {
   const style = getComputedStyle(element);
   const height = parseFloat(style.height);
   context ??= document.createElement('canvas').getContext('2d');
-  if (!context) return { top: 0, bottom: height };
+  if (!context) return { left: 0, top: 0, bottom: height };
   context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   const metrics = context.measureText(text ?? element.textContent ?? '');
   const baseline = (height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
@@ -70,7 +70,11 @@ export function toeiTextInk(element: HTMLElement, text?: string) {
       descent = Math.max(descent, ink.actualBoundingBoxDescent);
     }
   }
-  return { top: baseline - ascent, bottom: baseline + descent };
+  return {
+    left: -metrics.actualBoundingBoxLeft,
+    top: baseline - ascent,
+    bottom: baseline + descent,
+  };
 }
 
 export function resetToeiText(element: HTMLElement) {

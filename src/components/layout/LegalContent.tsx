@@ -8,6 +8,7 @@ import {
   TOEI_SYMBOLS_SOURCE,
 } from '../../../shared/transit-source';
 import { JourneyDataCredits } from '../JourneyDataCredits';
+import { analyticsEnabled } from '../../lib/analytics';
 
 type LegalSection = 'privacy' | 'licenses';
 
@@ -21,9 +22,10 @@ export function LegalContent({ section }: { section: LegalSection }) {
     <div className="legal-content">
       {privacy ? (
         <>
-          <p>最終更新：2026年11月20日</p>
+          <p>最終更新：{analyticsEnabled ? '2026年12月8日' : '2026年11月20日'}</p>
           <p>
-            Rairioには、氏名・住所などを入力するフォームや、広告・独自のアクセス解析はありません。
+            Rairioには、氏名・住所などを入力するフォームや、広告
+            {!analyticsEnabled && '・独自のアクセス解析'}はありません。
             配信サーバーには、ページやデータを表示するための通信情報が届きます。
           </p>
           <h3>この端末に保存する情報</h3>
@@ -50,6 +52,28 @@ export function LegalContent({ section }: { section: LegalSection }) {
           </p>
           <h3>Webフォントの配信</h3>
           <p>発車案内掲示板のLINE Seed JPは、このサイトから配信します。</p>
+          {analyticsEnabled && (
+            <>
+              <h3>アクセス解析</h3>
+              <p>
+                閲覧状況や機能の利用状況を把握し、サイトの改善に役立てるため、Google
+                アナリティクスを使用します。
+                トップページのURL、参照元のドメイン、ページの閲覧、時刻表を開いた操作、経路検索を実行した操作のほか、
+                ブラウザーや端末、IPアドレスなどの通信情報がGoogleに送信されます。
+                GoogleはCookieを利用し、IPアドレスから国や地域などをおおまかに推定します。
+                選択した駅、検索語、GPSなどで取得した座標は、アクセス解析のイベントには含めません。
+              </p>
+              <p>
+                <a
+                  href="https://policies.google.com/technologies/partner-sites?hl=ja"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Googleによるデータの取り扱い
+                </a>
+              </p>
+            </>
+          )}
           <h3>乗換案内の検索</h3>
           <p>
             乗換検索では選んだ駅の座標と日時をTransitousに送ります。「運賃を表示」を押した場合は、同じ条件をNAVITIMEのAPIにも送ります。
@@ -112,7 +136,7 @@ export function LegalContent({ section }: { section: LegalSection }) {
           <ul>
             <li>React・React DOM・Scheduler：MIT License</li>
             <li>Phosphor Icons：MIT License</li>
-            <li>祝日データ：MIT License</li>
+            <li>祝日データ・jose：MIT License</li>
             <li>GSAP：Standard No Charge License</li>
             <li>LINE Seed JP：SIL Open Font License 1.1</li>
           </ul>

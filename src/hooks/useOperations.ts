@@ -10,7 +10,7 @@ import {
 export function useOperations() {
   const [snapshot, setSnapshot] = useState<OperationsSnapshot | null>(loadOperations);
   const [online, setOnline] = useState(() => navigator.onLine);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(online);
   const [current, setCurrent] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const refreshTimer = useRef<number | undefined>(undefined);

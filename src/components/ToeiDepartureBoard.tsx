@@ -82,6 +82,17 @@ export function ToeiDepartureBoard({
     animateEarlierChange: firstIsSpecial,
     settleImmediately: rowRestore.next,
   });
+  const face = useRef<HTMLDivElement>(null);
+  const flipping = !!(firstFlip.phase || nextFlip.phase);
+  useLayoutEffect(() => {
+    const display = face.current!;
+    const property = '--toei-active-flip-perspective';
+    if (flipping) {
+      // Keep one distance across both halves, including the staggered second row.
+      const perspective = display.style.getPropertyValue('--toei-flip-perspective') || '50cqw';
+      display.style.setProperty(property, perspective);
+    } else display.style.removeProperty(property);
+  }, [flipping]);
   const shownFirst = firstFlip.departure;
   const shownNext = nextFlip.departure;
   const shownTrain = shownFirst && !('kind' in shownFirst) ? shownFirst : undefined;
@@ -193,7 +204,7 @@ export function ToeiDepartureBoard({
             <OperationBadge operation={operation} previous={previous} />
             {possibleDelay && <StatusBadge state="delayed">遅延の可能性</StatusBadge>}
           </header>
-          <div className="toei-board-face">
+          <div ref={face} className="toei-board-face">
             <div className="toei-board-trains">
               {shownFirst && (
                 <>

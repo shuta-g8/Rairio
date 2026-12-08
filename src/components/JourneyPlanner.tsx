@@ -22,6 +22,7 @@ import { loadJourneyHistory, rememberJourneyPlace } from '../lib/journey-search-
 import type { NearbyStation } from '../hooks/useNearbyStation';
 import { sortJourneyOptions, type JourneySort } from '../lib/journey-sort';
 import { requestOnlinePlan } from '../lib/journey-online';
+import { trackAnalytics } from '../lib/analytics';
 import type { OnlineJourneyPlan } from '../../shared/journey-online';
 import type { JourneyData } from '../../shared/journey';
 
@@ -107,6 +108,7 @@ export function JourneyPlanner({
       setSearchError('出発駅と到着駅に別の駅を選んでください。');
       return;
     }
+    trackAnalytics('journey_search');
     setSearchError('');
     setBusy(true);
     setSearch(undefined);

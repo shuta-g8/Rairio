@@ -270,6 +270,11 @@
 .hero-operation-text[data-state='normal'] {
   color: #f1f3f4;
 }
+.hero-operation-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .hero-operation-track {
   display: flex;
   width: max-content;

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { trackAnalytics } from '../lib/analytics';
 import { findStation } from '../lib/stations';
 import type { Route } from '../types';
 import { useStationNavigation } from './useStationNavigation';
@@ -21,6 +22,10 @@ export function useStationView() {
     },
     [changeStation],
   );
+  const openTimetable = useCallback((route: Route) => {
+    setOpenRoute(route);
+    trackAnalytics('timetable_open');
+  }, []);
   const closeTimetable = useCallback(() => setOpenRoute(null), []);
 
   return {
@@ -32,7 +37,7 @@ export function useStationView() {
     filter,
     filterDepartures: setFilter,
     openRoute,
-    openTimetable: setOpenRoute,
+    openTimetable,
     closeTimetable,
   };
 }

@@ -31,6 +31,8 @@ export function ToeiDepartureRank({
     const reading = readingRef.current!;
     const rank = main.parentElement!;
     const row = main.closest<HTMLElement>('.departure-type')!;
+    const departure = row.closest<HTMLElement>('.departure-row')!;
+    const face = departure.closest<HTMLElement>('.toei-board-face')!;
     const badge = row.querySelector<HTMLElement>('.train-type');
     const name = badge?.querySelector<HTMLElement>('.toei-type-name > .toei-fit-text');
     const label = badge?.querySelector<HTMLElement>('.toei-type-translation > .toei-fit-text');
@@ -88,9 +90,38 @@ export function ToeiDepartureRank({
       }
       main.style.setProperty('--toei-rank-shift', `${upper}px`);
       reading.style.setProperty('--toei-rank-shift', `${lower}px`);
+      if (order !== 0) return;
+
+      // Measure the fitted label face-on, including when this row mounts during the incoming flip.
+      const transform = departure.style.getPropertyValue('transform');
+      const priority = departure.style.getPropertyPriority('transform');
+      const flipping = departure.hasAttribute('data-flip');
+      if (flipping) departure.style.setProperty('transform', 'none', 'important');
+      const bounds = departure.getBoundingClientRect();
+      const labelBounds = main.getBoundingClientRect();
+      const edge = face.getBoundingClientRect().left;
+      if (flipping) departure.style.setProperty('transform', transform, priority);
+
+      const gap = labelBounds.left + mainInk.left - edge;
+      if (gap <= 0 || !bounds.width) return;
+      const axisY = bounds.top + bounds.height / 2;
+      const depth = Math.max(
+        Math.abs(labelBounds.top + mainInk.top - axisY),
+        Math.abs(labelBounds.top + mainInk.bottom - axisY),
+      );
+      // At 90°, the nearer ink edge has its maximum depth. Solve d/(d - depth)
+      // so that projecting the label's left edge reaches the display frame.
+      const axisToEdge = bounds.left + bounds.width / 2 - edge;
+      const perspective = Math.max(bounds.height / 2 + 1, (axisToEdge * depth) / gap);
+      face.style.setProperty('--toei-flip-perspective', `${perspective}px`);
     }
     fit();
-    return observeToeiTextLayout(row, fit, [main, reading, ...(badge ? [badge] : [])]);
+    return observeToeiTextLayout(row, fit, [
+      main,
+      reading,
+      ...(order === 0 ? [departure] : []),
+      ...(badge ? [badge] : []),
+    ]);
   }, [order, limitWidth, translation.lang, type]);
 
   return (

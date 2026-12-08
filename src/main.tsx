@@ -14,8 +14,10 @@ import './journey.css';
 import './styles/toei/symbols.css';
 import App from './App';
 import { clearLegacyTransitData } from './lib/storage';
+import { startAnalytics } from './lib/analytics';
 
 clearLegacyTransitData();
+startAnalytics();
 
 if (
   window.matchMedia('(display-mode: standalone)').matches ||
