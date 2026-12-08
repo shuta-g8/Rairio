@@ -7,3 +7,4 @@ public/timetables/
 src/generated/kanto-network.json
 package-lock.json
 *.tsbuildinfo
+assets/rail-map/through.json

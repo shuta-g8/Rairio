@@ -1,4 +1,4 @@
-import { stationDistance, stationNameKey } from './journey-stations.mjs';
+import { isUniqueKantoStation, stationDistance, stationNameKey } from './journey-stations.mjs';
 import { japaneseLabel } from './journey-transitous.mjs';
 
 export const navitimeHost = 'navitime-route-totalnavi.p.rapidapi.com';
@@ -16,13 +16,20 @@ const alternateLines = new Map([
   ],
   ['jp-tokyo-rail_JR-East.Utsunomiya', ['宇都宮線〔東北本線〕（東京-宇都宮）']],
   ['jp-tokyo-rail_JR-East.ShonanShinjuku', ['湘南新宿ライン(宇都宮-逗子)']],
+  ['jp-tokyo-rail_JR-East.Nambu', ['南武線(川崎-立川)']],
+  ['jp-tokyo-rail_JR-East.ChuoSobuLocal', ['中央総武線各停', '総武線各停(御茶ノ水-錦糸町)']],
+  ['jp-tokyo-rail_Toei.Arakawa', ['都電荒川線']],
 ]);
 const lineKey = (name) =>
   japaneseLabel(name)
     .normalize('NFKC')
     .replace(/\s+/g, '')
     .replace(/^(?:JR|東京メトロ|都営地下鉄|都営)/, '')
-    .replace(/(?:内回り|外回り)$/, '');
+    .replace(/(?:内回り|外回り)$/, '')
+    .replace(/^大江戸線\((?:環状部|放射部)\)$/, '大江戸線');
+
+const navitimeStationKey = (name) =>
+  stationNameKey(name).replace(/^(豊島園|両国)〔(?:都営)?大江戸線〕$/, '$1');
 
 const utsunomiyaTakasakiSharedStations = new Set([
   '東京',
@@ -38,29 +45,25 @@ function matchesStation(point, link, expected, points) {
   if (point?.type !== 'point' || (link?.id && point.node_id && link.id !== point.node_id))
     return false;
   const expectedName = stationNameKey(expected.name);
-  if (stationNameKey(point.name) !== expectedName) return false;
-  if (link?.name && stationNameKey(link.name) !== expectedName) return false;
+  if (navitimeStationKey(point.name) !== expectedName) return false;
+  if (link?.name && navitimeStationKey(link.name) !== expectedName) return false;
   if (point.coord != null) return stationDistance(point.coord, expected) <= 500;
   // Link endpoints contain IDs and names. Use coordinates elsewhere in this same
   // response only if the ID and name agree.
   const id = point.node_id ?? link?.id;
   const anchors = id && points.get(id);
-  return Boolean(
-    anchors?.length &&
-    anchors.every(
-      (anchor) =>
-        stationNameKey(anchor.name) === expectedName &&
-        stationDistance(anchor.coord, expected) <= 500,
-    ),
+  return Boolean(anchors?.length && anchorsMatch(anchors, expected));
+}
+
+function anchorsMatch(anchors, expected) {
+  return anchors.every(
+    (anchor) =>
+      navitimeStationKey(anchor.name) === stationNameKey(expected.name) &&
+      stationDistance(anchor.coord, expected) <= 500,
   );
 }
 
-function matchesRide(section, from, to, expected, points) {
-  if (!['local_train', 'rapid_train'].includes(section.move)) return false;
-  const { transport } = section;
-  const links = Array.isArray(transport?.links) ? transport.links : [];
-  const first = links[0];
-  const last = links.at(-1);
+function expectedLineNames(expected) {
   const names = [expected.line, ...(alternateLines.get(expected.routeId) ?? [])].map(lineKey);
   // NAVITIME's link names the common track even when the train's line differs.
   if (
@@ -72,6 +75,13 @@ function matchesRide(section, from, to, expected, points) {
     )
   )
     names.push(lineKey('宇都宮線〔東北本線〕・ＪＲ上野東京ライン'));
+  return names;
+}
+
+function matchesRide(section, links, from, to, expected, points) {
+  const first = links[0];
+  const last = links.at(-1);
+  const names = expectedLineNames(expected);
   if (
     links.length > 1 &&
     !links.every(
@@ -81,24 +91,94 @@ function matchesRide(section, from, to, expected, points) {
     )
   )
     return false;
-  if (
-    transport?.fare_detail?.some?.(
-      (detail) => detail?.default_extra_fare === true && detail.fare !== 0,
-    )
-  )
-    return false;
+  const labels = [section.line_name, last?.name];
+  if (!lineKey(last?.name)) labels.push(section.transport?.name, section.transport?.self_name);
   return (
-    [section.line_name, last?.name].some((name) => names.includes(lineKey(name))) &&
+    labels.some((name) => names.includes(lineKey(name))) &&
     matchesStation(from, first?.from, expected.from, points) &&
     matchesStation(to, last?.to, expected.to, points)
   );
 }
 
+function matchesThroughBoundary(arrival, departure, expectedArrival, expectedDeparture, points) {
+  if (!arrival?.id || arrival.id !== departure?.id) return false;
+  const name = stationNameKey(expectedArrival.name);
+  if (
+    !name ||
+    name !== stationNameKey(expectedDeparture.name) ||
+    name !== navitimeStationKey(arrival.name) ||
+    name !== navitimeStationKey(departure.name) ||
+    stationDistance(expectedArrival, expectedDeparture) > 500
+  )
+    return false;
+  const anchors = points.get(arrival.id);
+  return anchors
+    ? anchorsMatch(anchors, expectedArrival) && anchorsMatch(anchors, expectedDeparture)
+    : isUniqueKantoStation(expectedArrival) && isUniqueKantoStation(expectedDeparture);
+}
+
+function matchesThroughRides(links, from, to, rides, points) {
+  // NAVITIME can put several railway links of one train into a single move.
+  return (
+    links.length >= 2 &&
+    links.length === rides.length &&
+    matchesStation(from, links[0]?.from, rides[0].from, points) &&
+    matchesStation(to, links.at(-1)?.to, rides.at(-1).to, points) &&
+    links.every((link, index) => {
+      const ride = rides[index];
+      return (
+        expectedLineNames(ride).includes(lineKey(link?.name)) &&
+        (index === 0 ||
+          (ride.through &&
+            matchesThroughBoundary(
+              links[index - 1]?.to,
+              link?.from,
+              rides[index - 1].to,
+              ride.from,
+              points,
+            )))
+      );
+    })
+  );
+}
+
+function matchesRides(sections, rideIndices, changes, candidate, points) {
+  let offset = 0;
+  for (const [index, position] of rideIndices.entries()) {
+    const ride = candidate.rides[offset];
+    if (!ride || (index > 0 && changes[index - 1] !== !ride.through)) return false;
+    const section = sections[position];
+    const from = sections[position - 1];
+    const to = sections[position + 1];
+    const links = Array.isArray(section.transport?.links) ? section.transport.links : [];
+    if (matchesRide(section, links, from, to, ride, points)) {
+      offset++;
+    } else {
+      const rides = candidate.rides.slice(offset, offset + links.length);
+      if (!matchesThroughRides(links, from, to, rides, points)) return false;
+      offset += links.length;
+    }
+  }
+  return offset === candidate.rides.length;
+}
+
+function isOrdinaryRailSection(section) {
+  return (
+    ['local_train', 'rapid_train'].includes(section.move) &&
+    !section.transport?.fare_detail?.some?.(
+      (detail) => detail?.default_extra_fare === true && detail.fare !== 0,
+    )
+  );
+}
+
+const positiveYen = (value) => (Number.isSafeInteger(value) && value > 0 ? value : undefined);
+
 function price(move) {
-  const ticket = move?.reference_fare?.lowest_total_ticket ?? move?.fare?.unit_0;
-  const ic = move?.reference_fare?.lowest_total_ic ?? move?.fare?.unit_48;
-  if (!Number.isSafeInteger(ticket) || ticket <= 0) return;
-  return { ticket, ic: Number.isSafeInteger(ic) && ic > 0 ? ic : undefined };
+  const ticket =
+    positiveYen(move?.reference_fare?.lowest_total_ticket) ?? positiveYen(move?.fare?.unit_0);
+  if (ticket === undefined) return;
+  const ic = positiveYen(move?.reference_fare?.lowest_total_ic) ?? positiveYen(move?.fare?.unit_48);
+  return { ticket, ic };
 }
 
 export function matchJourneyFares(items, expected) {
@@ -120,7 +200,8 @@ export function matchJourneyFares(items, expected) {
     const rideIndices = sections.flatMap((section, index) =>
       section?.type === 'move' && section.move !== 'walk' ? [index] : [],
     );
-    if (!rideIndices.length) continue;
+    if (!rideIndices.length || !rideIndices.every((i) => isOrdinaryRailSection(sections[i])))
+      continue;
     const move = item.summary?.move;
     const flags = rideIndices.slice(0, -1).map((index) => sections[index].next_transit);
     const transfers = move?.transit_count ?? flags.filter((flag) => flag === true).length;
@@ -130,28 +211,25 @@ export function matchJourneyFares(items, expected) {
     if (!fare) continue;
     for (const candidate of expected) {
       if (
-        rideIndices.length !== candidate.rides.length ||
+        rideIndices.length > candidate.rides.length ||
         transfers !== candidate.transfers ||
-        !changes.every((isTransfer, i) => isTransfer === !candidate.rides[i + 1].through) ||
-        !rideIndices.every((i, index) =>
-          matchesRide(
-            sections[i],
-            sections[i - 1],
-            sections[i + 1],
-            candidate.rides[index],
-            points,
-          ),
-        )
+        !matchesRides(sections, rideIndices, changes, candidate, points)
       )
         continue;
       const previous = quotes.get(candidate.id);
       if (
         previous === null ||
-        (previous && (previous.ic !== fare.ic || previous.ticket !== fare.ticket))
+        (previous &&
+          (previous.ticket !== fare.ticket ||
+            (previous.ic !== undefined && fare.ic !== undefined && previous.ic !== fare.ic)))
       ) {
         quotes.set(candidate.id, null);
       } else {
-        quotes.set(candidate.id, { id: candidate.id, ...fare });
+        quotes.set(candidate.id, {
+          id: candidate.id,
+          ticket: fare.ticket,
+          ic: fare.ic ?? previous?.ic,
+        });
       }
     }
   }

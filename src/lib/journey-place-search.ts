@@ -30,9 +30,27 @@ export const JOURNEY_PLACES = [
 ];
 const placesById = new Map(JOURNEY_PLACES.map((place) => [place.id, place]));
 export const findJourneyPlace = (id: string) => placesById.get(id);
-export const journeyPlaceName = (name: string) =>
-  name.replace(/（(?:東京都|神奈川県|埼玉県|千葉県|茨城県|栃木県|群馬県)）$/, '');
-export const placeName = (id: string) => journeyPlaceName(findJourneyPlace(id)?.name || '');
+const prefectureSuffix = /（(東京都|神奈川県|埼玉県|千葉県|茨城県|栃木県|群馬県)）$/;
+export const journeyPlaceName = (name: string) => name.replace(prefectureSuffix, '');
+const prefecturesByName = new Map<string, Set<string>>();
+for (const { name } of JOURNEY_PLACES) {
+  const prefecture = prefectureSuffix.exec(name)?.[1];
+  if (!prefecture) continue;
+  const baseName = journeyPlaceName(name);
+  const prefectures = prefecturesByName.get(baseName) ?? new Set<string>();
+  prefectures.add(prefecture);
+  prefecturesByName.set(baseName, prefectures);
+}
+
+export function journeyPlacePrefecture(name: string) {
+  if ((prefecturesByName.get(journeyPlaceName(name))?.size ?? 0) > 1)
+    return prefectureSuffix.exec(name)?.[1];
+}
+
+export function placeName(id: string) {
+  const name = findJourneyPlace(id)?.name ?? '';
+  return journeyPlacePrefecture(name) ? name : journeyPlaceName(name);
+}
 export const isExternalJourneyPlace = (id: string) =>
   id.startsWith('kanto:') || id.startsWith('jr:') || id.startsWith('line:');
 export const normalizeJourneyPlace = (s: string) =>

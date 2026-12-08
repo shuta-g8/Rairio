@@ -14,6 +14,20 @@ export const stationNameKey = (name) =>
     .replace(/駅$/, '')
     .toLowerCase();
 
+const kantoStationsByName = new Map();
+for (const entry of network.stations) {
+  for (const name of new Set(entry.names.map(stationNameKey))) {
+    const stations = kantoStationsByName.get(name) ?? [];
+    stations.push(entry);
+    kantoStationsByName.set(name, stations);
+  }
+}
+
+export function isUniqueKantoStation(place) {
+  const stations = kantoStationsByName.get(stationNameKey(place.name));
+  return stations?.length === 1 && stationDistance(stations[0], place) <= 500;
+}
+
 function station(placeId) {
   if (typeof placeId !== 'string' || placeId.length > 160) return;
   const toei = toeiStations.get(placeId);

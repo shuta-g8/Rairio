@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { MapTrifoldIcon } from '@phosphor-icons/react/dist/csr/MapTrifold';
 import { PathIcon } from '@phosphor-icons/react/dist/csr/Path';
 import { TrainIcon } from '@phosphor-icons/react/dist/csr/Train';
 import { stationDisplayName, lineName } from './lib/stations';
@@ -37,6 +38,18 @@ import type { Route } from './types';
 const JourneyPlanner = lazy(() =>
   import('./components/JourneyPlanner').then((m) => ({ default: m.JourneyPlanner })),
 );
+const RailMap = lazy(() =>
+  import('./components/RailMapPreview').then((m) => ({ default: m.RailMapPreview })),
+);
+
+type AppView = 'departures' | 'rail-map' | 'journey';
+
+function viewFromLocation(): AppView {
+  const { hash } = window.location;
+  if (hash === '#journey') return 'journey';
+  if (hash === '#rail-map') return 'rail-map';
+  return 'departures';
+}
 
 const positionFeedEnabled =
   import.meta.env.VITE_POSITION_SSE_ENABLED === undefined
@@ -63,9 +76,8 @@ function usesServerDepartureBoard() {
 
 export default function App() {
   useInputMethod();
-  const [view, setView] = useState<'departures' | 'journey'>(() =>
-    window.location.hash === '#journey' ? 'journey' : 'departures',
-  );
+  const [view, setView] = useState(viewFromLocation);
+  const mapVisible = view === 'rail-map';
   const {
     stationId,
     nearby,
@@ -99,7 +111,7 @@ export default function App() {
   }, []);
   const plan = useStationBoardPlans(
     stationId,
-    departureBoardEnabled && useServerBoard && view === 'departures',
+    departureBoardEnabled && useServerBoard && view !== 'journey',
   );
   const serverDate = plan.now && editionServiceDate(plan.now.getTime());
   const { refresh, ...stationData } = useStation(stationId, serverDate);
@@ -135,7 +147,7 @@ export default function App() {
   }, [data, serverDate]);
   const serverBoards = Object.fromEntries(
     verified?.stationId === stationId && verified.date === serverDate
-      ? visibleRoutes.flatMap((route) => {
+      ? (mapVisible ? (data?.routes ?? []) : visibleRoutes).flatMap((route) => {
           const board = plan.routes[route.id];
           return board && verified.revisions.get(route) === board.revision
             ? [[route.id, board] as const]
@@ -175,12 +187,12 @@ export default function App() {
   const stationSaveDisabled = !stationSaved && savedStations.length >= MAX_SAVED_STATIONS;
   const cancelLocation = nearby.cancel;
   const changeView = useCallback(
-    (next: 'departures' | 'journey') => {
+    (next: AppView) => {
       cancelLocation();
       setView(next);
       const url = new URL(window.location.href);
-      if (next === 'journey') url.hash = 'journey';
-      else if (url.hash === '#journey') url.hash = '';
+      if (next !== 'departures') url.hash = next;
+      else if (url.hash === '#journey' || url.hash === '#rail-map') url.hash = '';
       window.history.replaceState(
         window.history.state,
         '',
@@ -196,7 +208,7 @@ export default function App() {
     },
     [chooseStation, changeView],
   );
-  function selectView(next: typeof view) {
+  function selectView(next: AppView) {
     changeView(next);
     if (window.matchMedia('(max-width: 760px)').matches) {
       document.getElementById('app-view-content')?.scrollIntoView({ block: 'start' });
@@ -205,7 +217,7 @@ export default function App() {
   useEffect(() => {
     const followView = () => {
       cancelLocation();
-      setView(window.location.hash === '#journey' ? 'journey' : 'departures');
+      setView(viewFromLocation());
     };
     window.addEventListener('popstate', followView);
     window.addEventListener('hashchange', followView);
@@ -224,7 +236,7 @@ export default function App() {
         stationId={stationId}
         onStationSearch={nearby.cancel}
         nearby={nearby}
-        changeStation={navigateToStation}
+        changeStation={mapVisible ? chooseStation : navigateToStation}
         savedStations={savedStations}
         onAddStation={addStation}
         onRemoveStation={removeStation}
@@ -236,22 +248,60 @@ export default function App() {
           <nav className="app-view-tabs" aria-label="案内の切り替え">
             <button
               type="button"
+              aria-label="発車案内"
               aria-pressed={view === 'departures'}
               onClick={() => selectView('departures')}
             >
               <TrainIcon size={20} aria-hidden="true" />
-              発車案内
+              <span className="app-view-tab-label">発車案内</span>
             </button>
             <button
               type="button"
+              aria-label="広域路線図"
+              aria-pressed={mapVisible}
+              onClick={() => selectView('rail-map')}
+            >
+              <MapTrifoldIcon size={20} aria-hidden="true" />
+              <span className="app-view-tab-label">広域路線図</span>
+            </button>
+            <button
+              type="button"
+              aria-label="経路案内"
               aria-pressed={view === 'journey'}
               onClick={() => selectView('journey')}
             >
               <PathIcon size={20} aria-hidden="true" />
-              経路案内
+              <span className="app-view-tab-label">経路案内</span>
             </button>
           </nav>
           <div id="app-view-content" className="app-view-content">
+            {mapVisible && (
+              <Suspense fallback={<LoadingStatus>路線図を読み込んでいます…</LoadingStatus>}>
+                <RailMap
+                  key={stationId}
+                  station={station}
+                  stationSaved={stationSaved}
+                  stationSaveDisabled={stationSaveDisabled}
+                  onToggleSave={toggleCurrentStation}
+                  data={data}
+                  loading={stationData.loading}
+                  error={stationData.error}
+                  onRefresh={refresh}
+                  boardMode={boardMode}
+                  serverClock={plan.now}
+                  serverBoards={serverBoards}
+                  initialLine={filter}
+                >
+                  <SavedStationTabs
+                    stationId={stationId}
+                    savedStations={savedStations}
+                    onSelect={chooseStation}
+                    onAdd={addStation}
+                    onManage={showRegistration}
+                  />
+                </RailMap>
+              </Suspense>
+            )}
             {view === 'journey' && (
               <Suspense fallback={<LoadingStatus>経路案内を読み込んでいます…</LoadingStatus>}>
                 <JourneyPlanner

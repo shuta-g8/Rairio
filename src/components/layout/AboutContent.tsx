@@ -12,14 +12,16 @@ export function AboutContent() {
         <Logo width={156} />
       </span>
       <p className="about-name">
-        レイリオ<span>Railway ＋ Rio（川）</span>
-        <data value={appVersion}>v{appVersion}</data>
+        レイリオ <data value={appVersion}>v{appVersion}</data>
       </p>
       <h3>{TAGLINE}</h3>
       <p>
         Rairioは、都営地下鉄の発車案内を、駅の電光掲示板を思わせる表示で確認できるアプリです。
         次の電車までの時間、一日分の時刻表、運行情報をまとめて確認。
-        名前に込めた「Rio（川）」のように、日々の移動がなめらかにつながるよう、出発のタイミングを考えるお手伝いをします。
+      </p>
+      <p>
+        Rairioの「Rio」は、英語で「組み直す」を意味する <em lang="en">reorganize</em>{' '}
+        をアレンジしたものです。時刻表のデータを、眺めて楽しめる発車標に組み直すという考えを込めています。
       </p>
       <div className="about-features">
         <div className="about-feature">

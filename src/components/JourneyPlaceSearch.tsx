@@ -9,6 +9,7 @@ import type { NearbyStation } from '../hooks/useNearbyStation';
 import {
   placeName,
   journeyPlaceName,
+  journeyPlacePrefecture,
   normalizeJourneyPlace,
   exactJourneyPlace,
 } from '../lib/journey-place-search';
@@ -47,7 +48,9 @@ export function JourneyPlaceSearch({
   const locatedPlace = locationOption?.kind === 'nearby' ? locationOption.place : undefined;
   const showLocation = locationIndex >= 0;
   const stationOptions = options.flatMap((option, index) =>
-    option.kind === 'station' ? [{ place: option.place, index }] : [],
+    option.kind === 'station'
+      ? [{ place: option.place, index, prefecture: journeyPlacePrefecture(option.place.name) }]
+      : [],
   );
   const choiceCount = options.length;
   const hasDefaults = recent.length > 0 || Boolean(nearby);
@@ -169,7 +172,7 @@ export function JourneyPlaceSearch({
             <p className="station-results-heading">最近検索した駅</p>
           )}
           {stationOptions.length ? (
-            stationOptions.map(({ place: p, index }) => (
+            stationOptions.map(({ place: p, index, prefecture }) => (
               <button
                 type="button"
                 tabIndex={-1}
@@ -183,6 +186,7 @@ export function JourneyPlaceSearch({
                 <span>
                   <span>{journeyPlaceName(p.name)}</span>
                   <small>駅</small>
+                  {prefecture && <small>{prefecture}</small>}
                   <StationResultLines
                     lines={p.lines.map((line) => {
                       if (line.startsWith('network:')) {

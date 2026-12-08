@@ -10,6 +10,7 @@ export const StationHeading = memo(function StationHeading({
   saved,
   saveDisabled,
   onToggleSave,
+  headingId = 'station-heading',
   boardMode,
   onBoardModeChange,
 }: {
@@ -17,8 +18,9 @@ export const StationHeading = memo(function StationHeading({
   saved: boolean;
   saveDisabled: boolean;
   onToggleSave: () => void;
-  boardMode: BoardMode;
-  onBoardModeChange: (mode: BoardMode) => void;
+  headingId?: string;
+  boardMode?: BoardMode;
+  onBoardModeChange?: (mode: BoardMode) => void;
 }) {
   const name = stationDisplayName(station);
   return (
@@ -46,7 +48,7 @@ export const StationHeading = memo(function StationHeading({
                   aria-hidden="true"
                 />
               </button>
-              <h2 id="station-heading" aria-label={`${name}駅`}>
+              <h2 id={headingId} aria-label={`${name}駅`}>
                 {station.name}
                 {station.secondaryName && (
                   <span className="station-secondary-name">[{station.secondaryName}]</span>
@@ -57,7 +59,9 @@ export const StationHeading = memo(function StationHeading({
           </div>
         </div>
       </div>
-      <BoardModeSwitch mode={boardMode} onChange={onBoardModeChange} />
+      {boardMode && onBoardModeChange && (
+        <BoardModeSwitch mode={boardMode} onChange={onBoardModeChange} />
+      )}
     </div>
   );
 });

@@ -637,7 +637,7 @@
     z-index: 19;
     inset: auto 0 0;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0;
     min-height: var(--app-view-tabs-height);
     margin: 0;
@@ -646,6 +646,13 @@
     border: 0;
     border-top: 1px solid var(--app-border);
     background: var(--app-background);
+  }
+  .app-view-tab-label {
+    display: none;
+  }
+  .app-view-tabs button svg {
+    width: 26px;
+    height: 26px;
   }
   .app-view-tabs button {
     min-height: 44px;

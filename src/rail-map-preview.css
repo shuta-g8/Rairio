@@ -1,0 +1,284 @@
+.rail-map-preview {
+  min-width: 0;
+  padding-bottom: 1.25rem;
+}
+
+.rail-map-route {
+  display: grid;
+  gap: 5px;
+  max-width: 26rem;
+  margin: 14px 0 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.rail-map-route-field {
+  position: relative;
+}
+
+.rail-map-route-trigger {
+  width: 100%;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: var(--app-radius);
+  text-align: left;
+}
+
+.rail-map-route-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rail-map-route-choice .rail-mark {
+  width: 24px;
+  height: 24px;
+  border-width: 2px;
+}
+
+.rail-map-route .rail-map-route-choice small {
+  display: block;
+  margin-left: 0;
+  color: var(--app-muted);
+  font-size: 0.8rem;
+}
+
+.rail-map-route .station-results [aria-selected='true'] {
+  color: var(--app-accent);
+}
+
+.rail-map-route .station-results [data-active] {
+  background: var(--app-selected);
+}
+
+.rail-map-trains {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 10px;
+  list-style: none;
+}
+
+.rail-map-train {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 8px;
+  width: 100%;
+  height: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  line-height: 1.45;
+  text-align: left;
+}
+
+.rail-map-train[aria-pressed='true'] {
+  background: var(--app-accent);
+  color: #fff;
+}
+
+@media (hover: hover) {
+  .rail-map-train:hover {
+    background: var(--app-hover);
+  }
+
+  .rail-map-train[aria-pressed='true']:hover {
+    background: var(--app-accent-hover);
+  }
+}
+
+.rail-map-role {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--app-accent);
+  color: #fff;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.rail-map-train[aria-pressed='true'] .rail-map-role {
+  background: var(--app-surface);
+  color: var(--app-accent);
+}
+
+.rail-map-train time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-map-train-type {
+  font-size: 0.82rem;
+}
+
+.rail-map-destination {
+  overflow-wrap: anywhere;
+}
+
+.rail-map-train small,
+.rail-map-train-lines {
+  grid-column: 2 / -1;
+  color: var(--app-muted, #586777);
+}
+
+.rail-map-train[aria-pressed='true'] :is(small, .rail-map-train-lines) {
+  color: inherit;
+}
+
+.rail-map-train-lines {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 2px;
+  font-size: 0.74rem;
+}
+
+.rail-map-train-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rail-map-line-color {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  outline: 2px solid #fff;
+}
+
+.rail-map-notice {
+  margin-block: 12px;
+}
+
+.rail-map-frame {
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--app-radius);
+}
+
+.rail-map-viewport {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: #f7f9fc;
+}
+
+.rail-map-fallback,
+.rail-map-tiles,
+.rail-map-shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.rail-map-tiles img {
+  position: absolute;
+  max-width: none;
+  filter: brightness(0.92);
+}
+
+.rail-map-canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(350px, 63svh, 660px);
+  touch-action: none;
+  cursor: grab;
+}
+
+.rail-map-canvas:focus-visible {
+  outline: 3px solid var(--app-accent);
+  outline-offset: -3px;
+}
+
+.rail-map-canvas[data-dragging] {
+  cursor: grabbing;
+}
+
+.rail-map-top {
+  position: absolute;
+  inset: 10px 10px auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.rail-map-status {
+  display: grid;
+  justify-self: start;
+  min-width: 0;
+  gap: 3px;
+  color: #172e45;
+  line-height: 1.35;
+  -webkit-text-stroke: 4px #fff;
+  paint-order: stroke fill;
+  overflow-wrap: anywhere;
+}
+
+.rail-map-departure-label {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-map-station-detail {
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+  font-weight: 800;
+}
+
+.rail-map-zoom {
+  grid-area: 1 / 2;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #ccd8e4;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 10px #1b36551c;
+  pointer-events: auto;
+}
+
+.rail-map-zoom button {
+  min-width: 46px;
+  min-height: 46px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 4px;
+  background: #eff4f9;
+  color: #233d55;
+  font-size: 0.95rem;
+}
+
+.rail-map-fit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rail-map-credits {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: min(calc(100% - 12px), 60rem);
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgb(23 46 69 / 72%);
+  color: #fff;
+  font-size: 0.55rem;
+  line-height: 1.35;
+  text-align: left;
+  pointer-events: none;
+}
+
+.rail-map-credits a {
+  color: inherit;
+  pointer-events: auto;
+}

@@ -127,16 +127,31 @@ export function JourneyPlanner({
         if (controller.signal.aborted) return;
         if (local) {
           localResults = searchJourneyOptions(local, input);
-          if (localResults.results.length) {
+          if (localResults.results.length && !localResults.external) {
             setSearch({ ...localResults, timetable: local });
             return;
           }
         }
       }
+      let onlineError: unknown;
       const online = navigator.onLine
-        ? await requestOnlinePlan(input, controller.signal)
+        ? await requestOnlinePlan(input, controller.signal).catch((error: unknown) => {
+            onlineError = error;
+            return undefined;
+          })
         : undefined;
       if (controller.signal.aborted) return;
+      if (!online?.routes.length && !(fromExternal && toExternal)) {
+        if (!local && !dataError) local = await loadJourneyData().catch(() => undefined);
+        if (controller.signal.aborted) return;
+        if (local) {
+          const fallback = localResults ?? searchJourneyOptions(local, input);
+          if (fallback.results.length || (!online && !onlineError)) {
+            setSearch({ ...fallback, timetable: local });
+            return;
+          }
+        }
+      }
       if (online) {
         setSearch({
           from: placeName(from),
@@ -150,16 +165,8 @@ export function JourneyPlanner({
         });
         return;
       }
-      if (fromExternal !== toExternal && !local && !dataError) {
-        // The timetable prefetch may still be pending when the online service fails.
-        local = await loadJourneyData().catch(() => undefined);
-        if (controller.signal.aborted) return;
-      }
-      if (local && !(fromExternal && toExternal)) {
-        setSearch({ ...(localResults ?? searchJourneyOptions(local, input)), timetable: local });
-      } else {
-        setSearchError('オンライン経路検索に接続してからお試しください。');
-      }
+      if (onlineError) throw onlineError;
+      setSearchError('オンライン経路検索に接続してからお試しください。');
     } catch (e) {
       if (!controller.signal.aborted)
         setSearchError(e instanceof Error ? e.message : '検索に失敗しました。');

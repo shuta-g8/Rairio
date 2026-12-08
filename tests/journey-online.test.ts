@@ -227,6 +227,7 @@ test('uses ODPT for an identical train in a mixed route and leaves mismatched or
 
 test('rejects routes for a nearby wrong station and keeps quotes only for matching routes and prices', () => {
   const candidate = transitousResults(transitous, sample)[0];
+  assert.ok(candidate.route.legs.every((leg) => !leg.toei));
   assert.equal(candidate.route.legs[0].line, 'JR東海道線');
   assert.equal(candidate.route.legs[0].railwayId, 'JR-East.Tokaido');
   assert.equal(candidate.route.legs.at(-1).to, '五反田');
@@ -242,6 +243,127 @@ test('rejects routes for a nearby wrong station and keeps quotes only for matchi
   const conflicting = structuredClone(navitime.items[0]);
   conflicting.summary.move.fare.unit_0 = 500;
   assert.deepEqual(matchJourneyFares([...navitime.items, conflicting], [candidate.fare]), []);
+});
+
+test('matches NAVITIME line and station names for the Oedo line and accepts the transport name', () => {
+  const origin = { name: '豊島園', lat: 35.742, lon: 139.649 };
+  const destination = { name: '練馬', lat: 35.737, lon: 139.654 };
+  const candidate = {
+    id: 1,
+    transfers: 0,
+    rides: [{ from: origin, to: destination, line: '都営大江戸線', through: false }],
+  };
+  const item = {
+    sections: [
+      point('豊島園〔大江戸線〕', origin),
+      {
+        ...ride('別路線'),
+        transport: {
+          self_name: '都営大江戸線（放射部）',
+          links: [{ name: '都営大江戸線（放射部）', from: { name: '豊島園〔大江戸線〕' } }],
+        },
+      },
+      point(destination.name, destination),
+    ],
+    summary: { move: { transit_count: 0, fare: { unit_0: 180, unit_48: 178 } } },
+  };
+  assert.deepEqual(matchJourneyFares([item], [candidate]), [{ id: 1, ticket: 180, ic: 178 }]);
+  Object.assign(item.sections[1], { transport: { self_name: '都営大江戸線（放射部）' } });
+  assert.deepEqual(matchJourneyFares([item], [candidate]), [{ id: 1, ticket: 180, ic: 178 }]);
+  Object.assign(item.sections[1], {
+    transport: { self_name: '都営大江戸線（放射部）', links: [{ name: '別路線' }] },
+  });
+  assert.deepEqual(matchJourneyFares([item], [candidate]), []);
+  Object.assign(item.sections[1], { line_name: '都営大江戸線（放射部）' });
+  item.sections[0] = point('豊島園〔西武線〕', origin);
+  assert.deepEqual(matchJourneyFares([item], [candidate]), []);
+
+  const ryogoku = { name: '両国', lat: 35.697, lon: 139.799 };
+  const morishita = { name: '森下', lat: 35.687, lon: 139.799 };
+  candidate.rides[0] = { ...candidate.rides[0], from: ryogoku, to: morishita };
+  item.sections = [
+    point('両国〔大江戸線〕', ryogoku),
+    ride('都営大江戸線（環状部）'),
+    point('森下（東京都）', morishita),
+  ];
+  assert.deepEqual(matchJourneyFares([item], [candidate]), [{ id: 1, ticket: 180, ic: 178 }]);
+});
+
+test('preserves a matching quote with missing or invalid IC and rejects conflicting IC amounts', () => {
+  const { fare } = transitousResults(transitous, sample)[0];
+  const [item] = navitime.items;
+  const quote = (ic?: number) => ({
+    ...item,
+    summary: {
+      move: {
+        transit_count: 1,
+        reference_fare: { lowest_total_ticket: -1, lowest_total_ic: 0 },
+        fare: { unit_0: 440, unit_48: ic },
+      },
+    },
+  });
+  const missing = quote();
+  const complete = [{ id: 1, ticket: 440, ic: 434 }];
+  assert.deepEqual(matchJourneyFares([missing], [fare]), [{ id: 1, ticket: 440, ic: undefined }]);
+  assert.deepEqual(matchJourneyFares([missing, item], [fare]), complete);
+  assert.deepEqual(matchJourneyFares([item, missing], [fare]), complete);
+  assert.deepEqual(matchJourneyFares([item, quote(430), missing], [fare]), []);
+});
+
+test('matches a through train packed into one move when both lines and the boundary station agree', () => {
+  const togoshi = { name: '戸越', lat: 35.614, lon: 139.716 };
+  const sengakuji = { name: '泉岳寺', lat: 35.638, lon: 139.74 };
+  const kamata = { name: '京急蒲田', lat: 35.561, lon: 139.724 };
+  const haneda = { name: '羽田空港第3ターミナル', lat: 35.545, lon: 139.768 };
+  const navHaneda = '羽田空港第３ターミナル（京急）';
+  const candidate = {
+    id: 1,
+    transfers: 1,
+    rides: [
+      { from: togoshi, to: sengakuji, line: '都営浅草線', through: false },
+      { from: sengakuji, to: kamata, line: '京急本線', through: false },
+      { from: kamata, to: haneda, line: '京急空港線', through: true },
+    ],
+  };
+  const boundary = { id: 'kamata', name: kamata.name };
+  const keikyu = {
+    ...ride('京急エアポート快特'),
+    move: 'rapid_train',
+    transport: {
+      links: [
+        { name: '京急本線', from: { name: sengakuji.name }, to: boundary },
+        { name: '京急空港線', from: boundary, to: { name: navHaneda } },
+      ],
+    },
+  };
+  const item = {
+    sections: [
+      point(togoshi.name, togoshi),
+      { ...ride('都営浅草線'), next_transit: true },
+      point(sengakuji.name, sengakuji),
+      keikyu,
+      point(navHaneda, haneda),
+    ],
+    summary: { move: { transit_count: 1, fare: { unit_0: 550, unit_48: 543 } } },
+  };
+  assert.deepEqual(matchJourneyFares([item], [candidate]), [{ id: 1, ticket: 550, ic: 543 }]);
+
+  const wrongBoundary = structuredClone(item);
+  Object.assign(wrongBoundary.sections[3], {
+    transport: {
+      links: [
+        keikyu.transport.links[0],
+        { ...keikyu.transport.links[1], from: { ...boundary, id: 'other-kamata' } },
+      ],
+    },
+  });
+  assert.deepEqual(matchJourneyFares([wrongBoundary], [candidate]), []);
+  const wrongPoint = { ...point(kamata.name, haneda), node_id: boundary.id };
+  assert.deepEqual(matchJourneyFares([item, { sections: [wrongPoint] }], [candidate]), []);
+
+  const change = structuredClone(candidate);
+  change.rides[2].through = false;
+  assert.deepEqual(matchJourneyFares([item], [change]), []);
 });
 
 test('uses corroborated station IDs for missing coordinates and checks the through-service pattern', () => {
