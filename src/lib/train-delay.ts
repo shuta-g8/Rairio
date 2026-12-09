@@ -55,7 +55,7 @@ export function updateObservedDelay(
 }
 
 interface DelayForecast {
-  estimate: Pick<PositionEstimate, 'runId' | 'delaySeconds'>;
+  estimate: Pick<PositionEstimate, 'runId' | 'delaySeconds' | 'reportedDelay' | 'evidence'>;
   sourceAt: number;
   sourceDelay?: number;
 }
@@ -74,9 +74,15 @@ export function updateEstimatedDelay(
   }
   const priorDelayAt = state.estimatedDelaySourceAt ?? -Infinity;
   const directAt = direct?.delay === undefined ? -Infinity : Date.parse(direct.updatedAt);
-  const delaySeconds = forecast.estimate.delaySeconds;
+  const { delaySeconds, reportedDelay, evidence } = forecast.estimate;
   if (delaySeconds > 0) {
-    const estimateAt = Math.max(forecast.sourceAt, direct?.delay ? directAt : -Infinity);
+    // A newer position without a delay field can carry an earlier explicit report.
+    // Only an independently confirmed lag supports dating that value to the newer observation.
+    const inferredSeconds = evidence?.confirmed ? Math.floor(evidence.lag / 1000) : 0;
+    const estimateAt =
+      reportedDelay?.seconds === delaySeconds && inferredSeconds < delaySeconds
+        ? reportedDelay.at
+        : Math.max(forecast.sourceAt, direct?.delay ? directAt : -Infinity);
     if (estimateAt >= priorDelayAt) {
       state.estimatedDelayMs = delaySeconds * 1000;
       state.estimatedDelaySourceAt = estimateAt;
@@ -84,10 +90,11 @@ export function updateEstimatedDelay(
     return;
   }
   const collectedAt = forecast.sourceDelay === undefined ? -Infinity : forecast.sourceAt;
-  const reportAt = Math.max(directAt, collectedAt);
+  const reportAt = Math.max(directAt, collectedAt, reportedDelay?.at ?? -Infinity);
   if (
     delaySeconds === 0 &&
     reportAt > priorDelayAt &&
+    (!reportedDelay || reportedDelay.at < reportAt || reportedDelay.seconds === 0) &&
     (directAt < reportAt || direct?.delay === 0) &&
     (collectedAt < reportAt || forecast.sourceDelay === 0)
   ) {

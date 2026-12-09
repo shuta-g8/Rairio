@@ -1,4 +1,5 @@
 import type { Departure, Route } from '../types.ts';
+import type { StationDepartureBoardDisplay } from '../../shared/departure-board.ts';
 import {
   trainPositionIsFresh,
   TRAIN_POSITION_MAX_AGE,
@@ -143,7 +144,6 @@ export function collectedDiagramEstimate(
   if (!p?.model || disrupted) return;
   const timestamp = now.getTime();
   const sourceAt = Date.parse(p.updatedAt);
-  if (sourceAt > timestamp) return;
   const { model } = p;
   const direct = matchedTrainPosition(route, train, snapshot, now);
   // A server result is authoritative until its lease expires. Do not extrapolate
@@ -190,7 +190,6 @@ export function collectedDiagramEstimate(
     direct?.direction === p.direction &&
     direct.fromStation === p.fromStation &&
     direct.toStation === p.toStation &&
-    Date.parse(direct.updatedAt) <= timestamp &&
     timestamp < projection.at + model.lead - TRAIN_POSITIONS_INTERVAL / 2;
   // The arrival notice and turnover consume progress and advanceAt on their own clocks.
   const position = keepIncomingDiagram
@@ -240,8 +239,9 @@ export function statisticalArrivalTime(
   train: Departure | undefined,
   snapshot: TrainPositionsSnapshot | null | undefined,
   now: Date,
+  display?: Pick<StationDepartureBoardDisplay, 'firstObservation' | 'closedApproaches'>,
 ) {
-  if (!snapshot?.collected || !train) return;
+  if (!snapshot?.collected || !train || display?.closedApproaches?.[0] === 'arrival') return;
   const direct = matchedTrainPosition(route, train, snapshot, now);
   if (train.gtfs && !direct) return;
   const position = matchedTrainPosition(route, train, snapshot.collected, now) as
@@ -253,8 +253,16 @@ export function statisticalArrivalTime(
     position.toStation !== route.sourceStationId ||
     estimate.station !== route.sourceStationId ||
     estimate.at <= now.getTime() ||
-    Date.parse(position.updatedAt) > now.getTime() ||
     stationLocation(route, position)?.progress !== 'approaching'
+  )
+    return;
+  const observed = display?.firstObservation;
+  if (
+    observed &&
+    observed.progress !== 'approaching' &&
+    observed.sourceAt >= Date.parse(position.updatedAt) &&
+    observed.sourceAt <= now.getTime() &&
+    now.getTime() < observed.validUntil
   )
     return;
   if (
@@ -309,13 +317,14 @@ export function matchedTrainPosition(
   if (position.ambiguousTochomaeBranch && isTochomaeBranchBoard(route)) return;
   const stamp = Date.parse(position.updatedAt);
   if (
+    stamp > now.getTime() ||
     !trainPositionIsFresh(position, now.getTime()) ||
     serviceDate(new Date(stamp)) !== train.serviceDate
   )
     return;
   if (train.gtfs) {
     const destination = position.destinationStation?.split('.').at(-1);
-    if (stamp > now.getTime() || !destination || destination !== train.gtfs.destinationId) return;
+    if (!destination || destination !== train.gtfs.destinationId) return;
     const { stopMask } = train.gtfs;
     const minimum = 32 - Math.clz32(stopMask & -stopMask);
     const maximum = 32 - Math.clz32(stopMask);

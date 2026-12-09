@@ -197,6 +197,11 @@ function fitEnglishLabels(root: HTMLElement, cells: HTMLElement[], unit: number)
   ];
   for (const cell of labelCells) {
     const bounds = cell.getBoundingClientRect();
+    // These columns position the line name and terminal badge. Their English labels
+    // rise diagonally into the free space above the rest of the Tokyu section.
+    const labelRight = cell.matches('.toei-meguro-line, .toei-meguro-terminal')
+      ? cell.parentElement!.getBoundingClientRect().right
+      : bounds.right;
     const background = cell.querySelector<HTMLElement>('.toei-stop-current-background');
     const transfers = cell.querySelector<HTMLElement>('.toei-stop-transfers');
     let previousAnchor: { x: number; y: number } | undefined;
@@ -245,15 +250,17 @@ function fitEnglishLabels(root: HTMLElement, cells: HTMLElement[], unit: number)
           )
             return 0;
         }
-        label.style.setProperty('--toei-english-label-shift', `${shift}px`);
+        // The horizontal offset does not change the width of this max-content label.
+        // Read its size before moving it so WebKit needn't lay it out again here.
         const width = Math.max(
           1,
           Math.min(
             label.clientWidth,
-            (bounds.right - 0.2 * unit - x - shift) / ROTATED_LABEL_COS,
+            (labelRight - 0.2 * unit - x - shift) / ROTATED_LABEL_COS,
             (y - top - height * ROTATED_LABEL_COS) / ROTATED_LABEL_SIN,
           ),
         );
+        label.style.setProperty('--toei-english-label-shift', `${shift}px`);
         label.style.setProperty('--toei-english-label-width', `${width}px`);
         return width;
       });

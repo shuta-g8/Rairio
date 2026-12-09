@@ -60,28 +60,38 @@ export const normalizeJourneyPlace = (s: string) =>
     .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
     .replace(/\s/g, '');
 
+interface IndexedPlace {
+  place: (typeof JOURNEY_PLACES)[number];
+  name: string;
+  baseName: string;
+  search: string;
+}
+
+let searchIndex: IndexedPlace[] | undefined;
+function indexedPlaces() {
+  return (searchIndex ??= JOURNEY_PLACES.map((place) => ({
+    place,
+    name: normalizeJourneyPlace(place.name),
+    baseName: normalizeJourneyPlace(place.name.split('（')[0]),
+    search: normalizeJourneyPlace(place.search),
+  })));
+}
+
 export function searchJourneyPlaces(query: string) {
   const needle = normalizeJourneyPlace(query.replace(/[（(][^）)]*[）)]/g, ''));
   if (!needle) return [];
-  return JOURNEY_PLACES.filter((p) => normalizeJourneyPlace(p.search).includes(needle)).sort(
-    (a, b) => {
-      const rank = (p: typeof a) =>
-        normalizeJourneyPlace(p.name.split('（')[0]) === needle
-          ? 0
-          : normalizeJourneyPlace(p.name).startsWith(needle)
-            ? 1
-            : 2;
-      return rank(a) - rank(b);
-    },
-  );
+  const rank = (p: IndexedPlace) => (p.baseName === needle ? 0 : p.name.startsWith(needle) ? 1 : 2);
+  return indexedPlaces()
+    .filter((p) => p.search.includes(needle))
+    .sort((a, b) => rank(a) - rank(b))
+    .map((p) => p.place);
 }
 export function exactJourneyPlace(query: string) {
   const needle = normalizeJourneyPlace(query);
   if (!needle) return undefined;
-  const displayMatch = JOURNEY_PLACES.find((p) => normalizeJourneyPlace(p.name) === needle);
-  if (displayMatch) return displayMatch;
-  const baseMatches = JOURNEY_PLACES.filter(
-    (p) => normalizeJourneyPlace(p.name.split('（')[0]) === needle,
-  );
-  return baseMatches.length === 1 ? baseMatches[0] : undefined;
+  const places = indexedPlaces();
+  const displayMatch = places.find((p) => p.name === needle);
+  if (displayMatch) return displayMatch.place;
+  const baseMatches = places.filter((p) => p.baseName === needle);
+  return baseMatches.length === 1 ? baseMatches[0].place : undefined;
 }

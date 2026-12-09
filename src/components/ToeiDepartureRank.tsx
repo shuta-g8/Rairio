@@ -16,15 +16,18 @@ export function ToeiDepartureRank({
   index,
   now,
   type,
+  flipping,
 }: {
   index: number;
   now: Date;
   type?: string;
+  flipping: boolean;
 }) {
   const order = index === 0 ? 0 : 1;
   const translation = TRANSLATIONS.find(({ lang }) => lang === toeiDisplayLanguage(now))!;
   const mainRef = useRef<HTMLSpanElement>(null);
   const readingRef = useRef<HTMLSpanElement>(null);
+  const deferredFit = useRef<(() => void) | undefined>(undefined);
   const limitWidth = order === 0 && (translation.lang === 'ja' || translation.lang === 'ko');
   useLayoutEffect(() => {
     const main = mainRef.current!;
@@ -92,15 +95,16 @@ export function ToeiDepartureRank({
       reading.style.setProperty('--toei-rank-shift', `${lower}px`);
       if (order !== 0) return;
 
-      // Measure the fitted label face-on, including when this row mounts during the incoming flip.
-      const transform = departure.style.getPropertyValue('transform');
-      const priority = departure.style.getPropertyPriority('transform');
-      const flipping = departure.hasAttribute('data-flip');
-      if (flipping) departure.style.setProperty('transform', 'none', 'important');
+      // Both rows already use a fixed perspective for this turn. Wait until the
+      // row is face-on to measure the next turn without interrupting its transform.
+      if (departure.hasAttribute('data-flip')) {
+        deferredFit.current = fit;
+        return;
+      }
+      deferredFit.current = undefined;
       const bounds = departure.getBoundingClientRect();
       const labelBounds = main.getBoundingClientRect();
       const edge = face.getBoundingClientRect().left;
-      if (flipping) departure.style.setProperty('transform', transform, priority);
 
       const gap = labelBounds.left + mainInk.left - edge;
       if (gap <= 0 || !bounds.width) return;
@@ -116,13 +120,20 @@ export function ToeiDepartureRank({
       face.style.setProperty('--toei-flip-perspective', `${perspective}px`);
     }
     fit();
-    return observeToeiTextLayout(row, fit, [
+    const stopObserving = observeToeiTextLayout(row, fit, [
       main,
       reading,
       ...(order === 0 ? [departure] : []),
       ...(badge ? [badge] : []),
     ]);
+    return () => {
+      stopObserving();
+      deferredFit.current = undefined;
+    };
   }, [order, limitWidth, translation.lang, type]);
+  useLayoutEffect(() => {
+    if (!flipping) deferredFit.current?.();
+  }, [flipping]);
 
   return (
     <>

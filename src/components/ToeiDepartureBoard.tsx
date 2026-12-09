@@ -244,7 +244,7 @@ export function ToeiDepartureBoard({
           </div>
         </div>
       </div>
-      {showsCurrentFirst && display.arrivalEstimate && (
+      {showsCurrentFirst && !reachedStation && display.arrivalEstimate && (
         <p className="journey-data-note">
           先発列車の駅付近への到着予測　{display.arrivalEstimate}頃
         </p>

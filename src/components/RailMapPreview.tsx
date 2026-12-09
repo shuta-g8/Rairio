@@ -208,7 +208,7 @@ function RailMapDepartureView({
   const displayScope = JSON.stringify([route.id, route.sourceStationId, day, edition?.sha256]);
   const last = useRef<{ scope: string; frame: ReturnType<typeof reconcileToeiDisplay> }>(undefined);
   const frame =
-    boardMode === 'toei' && (serverBoard || last.current || 'observedDepartures' in local)
+    serverBoard || last.current || 'observedDepartures' in local
       ? reconcileToeiDisplay(
           now.getTime(),
           local,
@@ -219,8 +219,8 @@ function RailMapDepartureView({
   useLayoutEffect(() => {
     last.current = frame && { scope: displayScope, frame };
   }, [frame, displayScope]);
-  const board = (frame?.display ?? serverBoard?.display ?? local).board;
-  const source = frame?.source ?? (serverBoard ? 'server' : 'local');
+  const board = (frame?.display ?? local).board;
+  const source = frame?.source ?? 'local';
   const departures = !schedules
     ? []
     : board.kind === 'active'

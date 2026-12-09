@@ -60,9 +60,19 @@ export function reconcileToeiDisplay(
   };
   const acceptedServer = server && !isRollback(server) ? server : undefined;
   const source = acceptedServer ? 'server' : 'local';
-  // Recompute on every tick, including when neither source has caught up yet.
-  let display =
-    acceptedServer ?? (previous && isRollback(local) ? { board: previous.display.board } : local);
+  let display = acceptedServer ?? local;
+  if (!acceptedServer && previous && isRollback(local)) {
+    // The retained rows have no current guidance. Give each an explicit status
+    // so that the board cannot infer an arrival or departure from its clock.
+    const { board } = previous.display;
+    const presentations =
+      board.kind === 'active'
+        ? board.departures.map(({ timestamp }) => ({
+            kind: timestamp > at ? ('countdown' as const) : ('expired' as const),
+          }))
+        : undefined;
+    display = { board, presentations, presentation: presentations?.[0], livePhase: 'holding' };
+  }
   const first = firstDeparture(display);
   const sameFirst =
     !!first && !!priorFirst && departureIdentity(first) === departureIdentity(priorFirst);

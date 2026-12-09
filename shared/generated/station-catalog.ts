@@ -4667,7 +4667,7 @@ export const RAILWAY_CATALOG = [
   },
 ];
 export const STATION_CATALOG_SOURCE = {
-  fetchedAt: '2026-12-08T02:03:38.309Z',
+  fetchedAt: '2026-12-09T12:34:26.334Z',
   timetableSource: 'https://ckan.odpt.org/dataset/r_station_timetable-toei',
   basicsSource: 'https://catalog.data.metro.tokyo.lg.jp/dataset/t000018d0000000053',
   license: 'https://creativecommons.org/licenses/by/4.0/',

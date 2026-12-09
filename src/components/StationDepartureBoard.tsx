@@ -129,9 +129,8 @@ function LocalDepartureBoard({ mode, route, now, positions, serverBoard, ...prop
   const lastDisplay = useRef<{ scope: string; frame: ReturnType<typeof reconcileToeiDisplay> }>(
     undefined,
   );
-  const toeiDisplay =
-    mode === 'toei' &&
-    (serverDisplay || lastDisplay.current || 'observedDepartures' in localDisplay)
+  const frame =
+    serverDisplay || lastDisplay.current || 'observedDepartures' in localDisplay
       ? reconcileToeiDisplay(
           now.getTime(),
           localDisplay,
@@ -140,11 +139,10 @@ function LocalDepartureBoard({ mode, route, now, positions, serverBoard, ...prop
         )
       : undefined;
   useLayoutEffect(() => {
-    lastDisplay.current = toeiDisplay && { scope: displayScope, frame: toeiDisplay };
-  }, [displayScope, toeiDisplay]);
-  const display: StationDepartureBoardDisplay =
-    toeiDisplay?.display ?? serverDisplay ?? localDisplay;
-  const source = toeiDisplay?.source ?? (serverDisplay ? 'server' : 'local');
+    lastDisplay.current = frame && { scope: displayScope, frame };
+  }, [displayScope, frame]);
+  const display: StationDepartureBoardDisplay = frame?.display ?? localDisplay;
+  const source = frame?.source ?? 'local';
   const first = display.board.kind === 'active' ? display.board.departures[0] : undefined;
   const collectedMode =
     mode === 'toei' &&
@@ -219,7 +217,7 @@ function LocalDepartureBoard({ mode, route, now, positions, serverBoard, ...prop
           : board;
   const at =
     source === 'local' && props.operation?.state === 'normal'
-      ? statisticalArrivalTime(scoped, first, positions, now)
+      ? statisticalArrivalTime(scoped, first, positions, now, display)
       : undefined;
   const arrivalEstimate =
     props.operation?.state === 'normal' && source === 'server'

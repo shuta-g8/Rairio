@@ -1,4 +1,8 @@
-import { validTrainPositions, type TrainPositionsSnapshot } from './train-positions.ts';
+import {
+  TRAIN_POSITION_MAX_AGE,
+  validTrainPositions,
+  type TrainPositionsSnapshot,
+} from './train-positions.ts';
 import type { PositionEstimate } from './position-estimate.ts';
 
 export const FEED_MAX_IDS = 64;
@@ -104,6 +108,15 @@ export class FeedReceiver {
         (!row.collected?.model ||
           e.runId !== row.collected.model.runId ||
           !Number.isFinite(e.visit) ||
+          (e.reportedDelay !== undefined &&
+            (!e.reportedDelay ||
+              !Number.isSafeInteger(e.reportedDelay.at) ||
+              e.reportedDelay.at > f.generatedAt ||
+              !Number.isSafeInteger(e.reportedDelay.validUntil) ||
+              e.reportedDelay.validUntil <= e.reportedDelay.at ||
+              e.reportedDelay.validUntil - e.reportedDelay.at > TRAIN_POSITION_MAX_AGE ||
+              !Number.isFinite(e.reportedDelay.seconds) ||
+              e.reportedDelay.seconds < 0)) ||
           (e.observation !== undefined &&
             (!e.observation ||
               !Number.isSafeInteger(e.observation.at) ||

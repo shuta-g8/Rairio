@@ -11,6 +11,8 @@ export interface PositionEstimate {
   fromStation: string;
   toStation: string | null;
   delaySeconds: number;
+  /** Most recent explicit report for this run, independent of statistically inferred delay. */
+  reportedDelay?: { at: number; seconds: number; validUntil: number };
   /** Last collector observation behind this diagram, independent of the displayed visit. */
   observation?: { at: number; visit: number; lowerDecileAt?: number };
   evidence?: {
@@ -21,6 +23,24 @@ export interface PositionEstimate {
     lag: number;
     stalled: boolean;
     phase: number;
+  };
+}
+
+function latestReportedDelay(
+  position: TrainPosition,
+  at: number,
+  previous: PositionEstimate['reportedDelay'],
+) {
+  const seconds = position.delay;
+  if (
+    seconds === undefined ||
+    (previous && (at < previous.at || (at === previous.at && seconds <= previous.seconds)))
+  )
+    return previous;
+  return {
+    at,
+    seconds,
+    validUntil: Math.min(Date.parse(position.validUntil), at + TRAIN_POSITION_MAX_AGE),
   };
 }
 
@@ -94,7 +114,9 @@ export function estimatePosition(
         evidence = {
           firstDirect,
           firstCollected,
-          confirmed: rawAt - firstDirect >= 20000 && collectedAt - firstCollected >= 20000,
+          confirmed:
+            continuous?.confirmed ||
+            (rawAt - firstDirect >= 20000 && collectedAt - firstCollected >= 20000),
           at,
           lag,
           stalled: dwellLag >= threshold,
@@ -104,12 +126,10 @@ export function estimatePosition(
     }
   }
   const confirmed = evidence?.confirmed ? evidence : undefined;
-  // Both feeds relay the same provider's report. A newer explicit zero can clear an old delay.
-  let reported = p.delay ?? 0;
-  if (matchedDirect && direct.delay !== undefined) {
-    if (p.delay === undefined || rawAt > collectedAt) reported = direct.delay;
-    else if (rawAt === collectedAt) reported = Math.max(reported, direct.delay);
-  }
+  // A missing direct row or an older replay cannot undo a later report already seen in this run.
+  let reportedDelay = latestReportedDelay(p, collectedAt, prior?.reportedDelay);
+  if (matchedDirect) reportedDelay = latestReportedDelay(direct, rawAt, reportedDelay);
+  const reported = reportedDelay && now < reportedDelay.validUntil ? reportedDelay.seconds : 0;
   const delaySeconds = Math.max(reported, Math.floor((confirmed?.lag ?? 0) / 1000));
   const advanceAt = positionAdvanceAt(p, { evidence, delaySeconds });
   // Only the moving segment's own station-entry distribution can constrain the diagram.
@@ -159,5 +179,6 @@ export function estimatePosition(
         }),
     evidence,
     delaySeconds,
+    ...(reportedDelay && { reportedDelay }),
   };
 }

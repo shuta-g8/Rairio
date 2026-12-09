@@ -1119,6 +1119,33 @@ test('次発の復元は同じ位置か先に進んだ表示中の先発を追�
   const progressing = resolve(r, at(126), incoming, skipped.session);
   assert.equal(first(progressing), '10:07');
 
+  const sample = approachingForecast(126, 180).collected!.trains[0];
+  const candidates = [missedId, laterId].map((id) => ({
+    ...sample,
+    id,
+    model: { ...sample.model!, runId: '2026-11-15/' + id + '/1' },
+  }));
+  const serverEstimates = {
+    validUntil: at(146).getTime(),
+    trains: candidates.map((p) => ({
+      id: p.id,
+      runId: p.model.runId,
+      visit: p.model.visit,
+      fromStation: p.fromStation,
+      toStation: p.toStation,
+      delaySeconds: 0,
+    })),
+  };
+  for (const trains of [incoming.trains, []]) {
+    const streamed = {
+      ...incoming,
+      trains,
+      collected: { fetchedAt: incoming.fetchedAt, trains: candidates },
+      serverEstimates,
+    };
+    assert.equal(first(resolve(r, at(126), streamed, skipped.session)), '10:07');
+  }
+
   const waiting = lateNext(130, 'here');
   waiting.trains.push(competitor(130, 'here'));
   const occupied = resolve(r, at(130), waiting, progressing.session);

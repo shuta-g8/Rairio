@@ -15,9 +15,31 @@ import {
 } from '../lib/departure-policy';
 import { departureIdentity } from '../lib/time';
 
+type Positions = TrainPositionsSnapshot | null | undefined;
+
+/** A response can arrive between board ticks. Until its timestamp, keep evaluating
+ * the last eligible observations on their original leases. */
+function positionsAt(received: Positions, at: number, previous: Positions): Positions {
+  if (!received) return received;
+  const directPending = Date.parse(received.fetchedAt) > at;
+  const collectedPending = received.collected && Date.parse(received.collected.fetchedAt) > at;
+  if (!directPending && !collectedPending) return received;
+  if (directPending && (!received.collected || collectedPending)) return previous;
+
+  // The direct and collector feeds have independent timestamps.
+  const direct = directPending ? previous : received;
+  const collector = collectedPending ? previous : received;
+  return {
+    fetchedAt: direct?.fetchedAt ?? received.fetchedAt,
+    trains: direct?.trains ?? [],
+    collected: collector?.collected,
+    serverEstimates: received.serverEstimates && collector?.serverEstimates,
+  };
+}
+
 export function useLiveDepartures(
   route: Route,
-  positions: TrainPositionsSnapshot | null | undefined,
+  received: Positions,
   now: Date,
   useEstimates = true,
   serverBoard?: CurrentDepartureBoard,
@@ -29,55 +51,64 @@ export function useLiveDepartures(
   type Frame = {
     route: Route;
     at: number;
-    positions: typeof positions;
+    received: Positions;
+    positions: Positions;
     serverBoard: typeof serverBoard;
     hybrid?: ReturnType<typeof resolveHybridDepartures>;
     baselineHybrid?: ReturnType<typeof resolveHybridDepartures>;
     legacy?: ReturnType<typeof resolveLiveDepartures>;
   };
-  const calculate = (previous?: Frame): Frame => ({
-    route,
-    at: now.getTime(),
-    positions,
-    serverBoard,
-    hybrid:
-      policy === 'hybrid' || diagnostics
-        ? rememberServerDepartures(
-            resolveHybridDepartures(
+  const calculate = (previous?: Frame): Frame => {
+    const positions = positionsAt(
+      received,
+      now.getTime(),
+      previous?.route === route ? previous.positions : undefined,
+    );
+    return {
+      route,
+      at: now.getTime(),
+      received,
+      positions,
+      serverBoard,
+      hybrid:
+        policy === 'hybrid' || diagnostics
+          ? rememberServerDepartures(
+              resolveHybridDepartures(
+                route,
+                now,
+                positions,
+                previous?.hybrid?.session,
+                useEstimates,
+                approachEndLeadMs,
+              ),
+              serverBoard?.display,
+              now.getTime(),
+              previous?.serverBoard?.display,
+              serverBoard?.firstSince,
+            )
+          : undefined,
+      baselineHybrid:
+        diagnostics && earlyApproachEnd
+          ? resolveHybridDepartures(
               route,
               now,
               positions,
-              previous?.hybrid?.session,
+              previous?.baselineHybrid?.session,
               useEstimates,
-              approachEndLeadMs,
-            ),
-            serverBoard?.display,
-            now.getTime(),
-            previous?.serverBoard?.display,
-            serverBoard?.firstSince,
-          )
-        : undefined,
-    baselineHybrid:
-      diagnostics && earlyApproachEnd
-        ? resolveHybridDepartures(
-            route,
-            now,
-            positions,
-            previous?.baselineHybrid?.session,
-            useEstimates,
-            0,
-          )
-        : undefined,
-    legacy:
-      policy === 'legacy' || diagnostics
-        ? resolveLiveDepartures(route, now, positions, previous?.legacy?.session)
-        : undefined,
-  });
+              0,
+            )
+          : undefined,
+      legacy:
+        policy === 'legacy' || diagnostics
+          ? resolveLiveDepartures(route, now, positions, previous?.legacy?.session)
+          : undefined,
+    };
+  };
   const [stored, setStored] = useState(() => calculate());
   const changed =
     stored.route !== route ||
     stored.at !== now.getTime() ||
-    stored.positions !== positions ||
+    stored.received !== received ||
     stored.serverBoard !== serverBoard;
   const clockReanchored = serverBoard && !stored.serverBoard && now.getTime() < stored.at;
   const frame = changed ? calculate(clockReanchored ? undefined : stored) : stored;

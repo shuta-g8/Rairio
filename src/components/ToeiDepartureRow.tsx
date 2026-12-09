@@ -96,6 +96,7 @@ export function ToeiDepartureRow({
           index={index}
           now={now}
           type={symbol === 'E' ? undefined : departure.type}
+          flipping={!!phase}
         />
       }
       typeContent={

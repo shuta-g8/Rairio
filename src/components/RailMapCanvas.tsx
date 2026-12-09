@@ -4,6 +4,7 @@ import {
   memo,
   useEffect,
   useLayoutEffect,
+  useEffectEvent,
   useRef,
   useState,
   type KeyboardEvent,
@@ -112,7 +113,8 @@ export const RailMapCanvas = memo(function RailMapCanvas({
   const credits = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
   const [manualView, setManualView] = useState<View>();
-  const drag = useRef<{ points: Map<number, MapPoint>; view: View; touch: boolean }>(undefined);
+  const drag = useRef<{ id: number; point: MapPoint; view: View }>(undefined);
+  const [touchHint, setTouchHint] = useState(false);
   const [dragging, setDragging] = useState(false);
   const view = manualView ?? focusedView(origin, trains, map.bounds, size);
   const scale = baseScale(size, map.bounds) * view.zoom * longitudeScale;
@@ -272,48 +274,95 @@ export const RailMapCanvas = memo(function RailMapCanvas({
     return next;
   }
 
+  const currentView = useEffectEvent(() => view);
+  const moveTouchView = useEffectEvent(pan);
+  useEffect(() => {
+    const element = canvas.current!;
+    let start: MapPoint | undefined;
+    let pair: { midpoint: MapPoint; distance: number; view: View } | undefined;
+    let hintTimer: number | undefined;
+    function clearHint() {
+      window.clearTimeout(hintTimer);
+      setTouchHint(false);
+    }
+    function geometry(touches: TouchList) {
+      const [a, b] = touches;
+      const midpoint: MapPoint = [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2];
+      return { midpoint, distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
+    }
+    function startTouch(event: TouchEvent) {
+      const touches = event.targetTouches;
+      start = touches.length === 1 ? [touches[0].clientX, touches[0].clientY] : undefined;
+      pair = undefined;
+      if (touches.length >= 2) {
+        clearHint();
+        if (event.cancelable) event.preventDefault();
+        if (touches.length === 2) pair = { ...geometry(touches), view: currentView() };
+      }
+    }
+    function moveTouch(event: TouchEvent) {
+      const touches = event.targetTouches;
+      if (touches.length === 1 && start) {
+        if (Math.hypot(touches[0].clientX - start[0], touches[0].clientY - start[1]) >= 8) {
+          start = undefined;
+          window.clearTimeout(hintTimer);
+          setTouchHint(true);
+          hintTimer = window.setTimeout(() => setTouchHint(false), 1600);
+        }
+        return;
+      }
+      if (!pair || touches.length !== 2 || !event.cancelable) return;
+      event.preventDefault();
+      const next = geometry(touches);
+      const level = Math.max(
+        1,
+        Math.min(maxZoom, (pair.view.zoom * next.distance) / Math.max(1, pair.distance)),
+      );
+      const factor = level / pair.view.zoom;
+      const bounds = element.getBoundingClientRect();
+      // Keep the same geographic point under the moving pinch midpoint.
+      const [x, y] = pair.midpoint;
+      const dx = next.midpoint[0] - x + (x - bounds.left - bounds.width / 2) * (1 - factor);
+      const dy = next.midpoint[1] - y + (y - bounds.top - bounds.height / 2) * (1 - factor);
+      pair = { ...next, view: moveTouchView(pair.view.center, level, dx, dy) };
+    }
+    function endTouch(event: TouchEvent) {
+      start = undefined;
+      pair =
+        event.targetTouches.length === 2
+          ? { ...geometry(event.targetTouches), view: currentView() }
+          : undefined;
+    }
+    element.addEventListener('touchstart', startTouch, { passive: false });
+    element.addEventListener('touchmove', moveTouch, { passive: false });
+    element.addEventListener('touchend', endTouch);
+    element.addEventListener('touchcancel', endTouch);
+    return () => {
+      window.clearTimeout(hintTimer);
+      element.removeEventListener('touchstart', startTouch);
+      element.removeEventListener('touchmove', moveTouch);
+      element.removeEventListener('touchend', endTouch);
+      element.removeEventListener('touchcancel', endTouch);
+    };
+  }, []);
+
   function beginDrag(event: PointerEvent<HTMLCanvasElement>) {
-    const touch = event.pointerType === 'touch';
-    if (
-      event.button !== 0 ||
-      (drag.current && (!touch || !drag.current.touch || drag.current.points.size >= 2))
-    )
-      return;
-    drag.current ??= { view, touch, points: new Map() };
-    drag.current.points.set(event.pointerId, [event.clientX, event.clientY]);
+    if (event.pointerType === 'touch' || event.button !== 0 || drag.current) return;
+    drag.current = { id: event.pointerId, point: [event.clientX, event.clientY], view };
     event.currentTarget.setPointerCapture(event.pointerId);
     setDragging(true);
   }
 
   function moveDrag(event: PointerEvent<HTMLCanvasElement>) {
     const active = drag.current;
-    const previous = active?.points.get(event.pointerId);
-    if (!active || !previous) return;
-    const [x, y] = previous;
-    const { clientX, clientY } = event;
-    active.points.set(event.pointerId, [clientX, clientY]);
-    let dx = clientX - x;
-    let dy = clientY - y;
-    let level = active.view.zoom;
-    const other = [...active.points].find(([id]) => id !== event.pointerId)?.[1];
-    if (other) {
-      const [otherX, otherY] = other;
-      const before = Math.hypot(x - otherX, y - otherY);
-      const after = Math.hypot(clientX - otherX, clientY - otherY);
-      level = Math.max(1, Math.min(maxZoom, (level * after) / Math.max(1, before)));
-      const factor = level / active.view.zoom;
-      const bounds = event.currentTarget.getBoundingClientRect();
-      const offsetX = (x + otherX) / 2 - bounds.left - bounds.width / 2;
-      const offsetY = (y + otherY) / 2 - bounds.top - bounds.height / 2;
-      // Keep the map point under the midpoint anchored while the fingers move and zoom.
-      dx = dx / 2 + offsetX * (1 - factor);
-      dy = dy / 2 + offsetY * (1 - factor);
-    }
-    active.view = pan(active.view.center, level, dx, dy);
+    if (!active || active.id !== event.pointerId) return;
+    const [x, y] = active.point;
+    active.point = [event.clientX, event.clientY];
+    active.view = pan(active.view.center, active.view.zoom, event.clientX - x, event.clientY - y);
   }
 
   function finishDrag(event: PointerEvent<HTMLCanvasElement>) {
-    if (!drag.current?.points.delete(event.pointerId) || drag.current.points.size) return;
+    if (drag.current?.id !== event.pointerId) return;
     drag.current = undefined;
     setDragging(false);
   }
@@ -365,6 +414,9 @@ export const RailMapCanvas = memo(function RailMapCanvas({
         onLostPointerCapture={finishDrag}
         onKeyDown={handleKeys}
       />
+      <div className="rail-map-touch-hint" data-visible={touchHint || undefined} aria-hidden="true">
+        地図は2本指で移動・拡大
+      </div>
       <div className="rail-map-top">
         {(departureLabel || showMajorStations) && (
           <div ref={mapStatus} className="rail-map-status">

@@ -280,22 +280,44 @@ function sameObservedPosition(a: TrainPosition, b: TrainPosition) {
   return a.fromStation === b.fromStation && a.toStation === b.toStation;
 }
 
+function latestObservation(
+  route: Route,
+  departure: Departure,
+  positions: TrainPositionsSnapshot | null | undefined,
+  collected: TrainPositionsSnapshot['collected'],
+  now: Date,
+  state?: TrainState,
+) {
+  const prior = state?.conflicted ? undefined : state;
+  const direct = observedToeiTrainGuidance(route, departure, positions, now, prior);
+  if (!collected || departure.gtfs) return direct;
+  const tracked = observedToeiTrainGuidance(route, departure, collected, now, prior);
+  const observed = tracked.observation;
+  const sourceAt = Date.parse(observed?.updatedAt ?? '');
+  // Keep the newest observed location even when its projection disappears on the next poll.
+  if (
+    observed &&
+    (!direct.observation || Date.parse(direct.observation.updatedAt) < sourceAt) &&
+    (sourceAt > (state?.seenAt ?? -Infinity) ||
+      (sourceAt === state?.seenAt &&
+        state.position &&
+        sameObservedPosition(observed, state.position)))
+  )
+    return tracked;
+  return direct;
+}
+
 function activeObservationCoordinate(
   route: Route,
   positions: TrainPositionsSnapshot | null | undefined,
+  collected: TrainPositionsSnapshot['collected'],
   now: Date,
   prior: HybridDepartureSession | undefined,
 ) {
   if (!prior?.active || !prior.activeDeparture) return;
   const state = prior.trains.get(prior.active);
   const serverObservation = state?.serverFirstObservation;
-  const raw = observedToeiTrainGuidance(
-    route,
-    prior.activeDeparture,
-    positions,
-    now,
-    state?.conflicted ? undefined : state,
-  );
+  const raw = latestObservation(route, prior.activeDeparture, positions, collected, now, state);
   const sourceAt = Date.parse(raw.observation?.updatedAt ?? '');
   if (
     raw.coordinate !== undefined &&
@@ -422,35 +444,8 @@ export function resolveHybridDepartures(
       !(serverUpstream && candidateForecast.sourceAt === serverSourceAt)
         ? candidateForecast
         : undefined;
-    const priorObservation = state.conflicted ? undefined : state;
-    let raw = observedToeiTrainGuidance(route, departure, acceptedPositions, now, priorObservation);
-    if (
-      usesEstimate &&
-      useCollected &&
-      (!forecast?.progress || forecast.observedProgress === 'before')
-    ) {
-      // Keep upstream source evidence across a missing response, independently of its projection.
-      const collected = observedToeiTrainGuidance(
-        route,
-        departure,
-        positions.collected,
-        now,
-        priorObservation,
-      );
-      const observed = collected.observation;
-      const sourceAt = Date.parse(observed?.updatedAt ?? '');
-      const directAt = Date.parse(raw.observation?.updatedAt ?? '');
-      if (
-        observed &&
-        sourceAt <= now.getTime() &&
-        !(directAt >= sourceAt && directAt <= now.getTime()) &&
-        (sourceAt > state.seenAt ||
-          (sourceAt === state.seenAt &&
-            state.position &&
-            sameObservedPosition(observed, state.position)))
-      )
-        raw = collected;
-    }
+    const collected = useCollected ? positions.collected : undefined;
+    const raw = latestObservation(route, departure, acceptedPositions, collected, now, state);
     const observation = raw.observation;
     if (
       observation &&
@@ -588,10 +583,8 @@ export function resolveHybridDepartures(
     // train has actually turned over, only movement sampled after that decision can correct it.
     const skippedAt =
       skippedNextAt ?? (state.skippedBeforeFirstResponse ? -Infinity : retirement?.at);
-    let restoreFromObservation = false;
-    if (
-      retirement &&
-      retirement.reason === 'deadline' &&
+    const restoreFromObservation =
+      retirement?.reason === 'deadline' &&
       skippedAt !== undefined &&
       timestamp < hardStop &&
       !followingFirst &&
@@ -600,13 +593,7 @@ export function resolveHybridDepartures(
         guidance.observedProgress === 'approaching') &&
       newerLocalObservation &&
       state.seenAt > skippedAt &&
-      (raw.coordinate === -0.5 || raw.coordinate === 0)
-    ) {
-      const activeCoordinate = activeObservationCoordinate(route, acceptedPositions, now, prior);
-      // Keep the displayed first if direct observations place it at least as close to this stop.
-      restoreFromObservation =
-        activeCoordinate === undefined || activeCoordinate < raw.coordinate || activeCoordinate > 0;
-    }
+      (raw.coordinate === -0.5 || raw.coordinate === 0);
     const forecastCanRestore =
       serverCanCorrect &&
       forecast &&
@@ -628,6 +615,24 @@ export function resolveHybridDepartures(
     ) {
       trains.set(key, state);
       continue;
+    }
+    if (retirement && !followingFirst && fresh && state.coordinate !== undefined) {
+      // Apply the same ordering to restorations from a direct report or a streamed forecast.
+      const activeCoordinate = activeObservationCoordinate(
+        route,
+        acceptedPositions,
+        collected,
+        now,
+        prior,
+      );
+      if (
+        activeCoordinate !== undefined &&
+        activeCoordinate <= 0 &&
+        activeCoordinate >= state.coordinate
+      ) {
+        trains.set(key, state);
+        continue;
+      }
     }
     if ((restoreFromObservation && !guidance?.progress) || retirement?.reason === 'projected')
       state.waitForObservedDeparture = true;
@@ -809,13 +814,14 @@ export function resolveHybridDepartures(
     let waitingForApproach = false;
     if (endLeadMs > 0) {
       const estimate = guidance?.progress === 'approaching' ? guidance : undefined;
+      // The predicted arrival is a fallback for missing data. A snapshot that
+      // still observes the incoming segment keeps its notice until the source ages out.
       const expiredWhileMissing =
         noticeProgress === undefined && timestamp >= (state.noticeDeadline ?? Infinity);
       if (
         state.noticeIncomingSourceAt !== undefined &&
         (timestamp >= state.noticeIncomingSourceAt + APPROACH_OBSERVATION_MAX_AGE ||
-          expiredWhileMissing ||
-          (approaching && estimatedNoticeEnd !== undefined && timestamp >= estimatedNoticeEnd))
+          expiredWhileMissing)
       )
         state.expiredNoticeSourceAt = Math.max(
           state.expiredNoticeSourceAt ?? -Infinity,

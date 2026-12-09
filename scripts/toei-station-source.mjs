@@ -1,5 +1,6 @@
 import { TOEI_OPERATOR, STATION_BASICS_SOURCE } from '../shared/transit-source.ts';
 import { readFileSync } from 'node:fs';
+import { parseCsvRows } from './csv-rows.mjs';
 import {
   STATION_SUBNAMES,
   GUIDANCE_RAILWAY_NAMES,
@@ -18,28 +19,9 @@ export const SUBWAY_LINES = ['Asakusa', 'Mita', 'Shinjuku', 'Oedo'];
 
 // The official CSV has a title and blank row before the column headings.
 export function parseStationBasics(text) {
-  const rows = [];
-  let row = [];
-  let value = '';
-  let quoted = false;
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index];
-    if (char === '"') {
-      if (quoted && text[index + 1] === '"') {
-        value += '"';
-        index++;
-      } else quoted = !quoted;
-    } else if (!quoted && (char === ',' || char === '\n')) {
-      row.push(value.replace(/\r$/, '').trim());
-      value = '';
-      if (char === '\n') {
-        rows.push(row);
-        row = [];
-      }
-    } else value += char;
-  }
-  if (quoted) throw new Error('駅基本情報CSVの引用符が閉じていません。');
-  if (value || row.length) rows.push([...row, value.replace(/\r$/, '').trim()]);
+  const rows = parseCsvRows(text, '駅基本情報CSVの引用符が閉じていません。').map((row) =>
+    row.map((value) => value.trim()),
+  );
   const header = rows.findIndex((item) => item.includes('駅ナンバー') && item.includes('よみ'));
   if (header < 0) throw new Error('駅基本情報CSVの見出しがありません。');
   return rows
