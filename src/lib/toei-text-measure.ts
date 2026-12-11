@@ -9,9 +9,20 @@ type TextRun = {
   spacing: number;
 };
 export type ToeiTextLines = TextRun[][];
+type TextInkMetrics = Pick<
+  TextMetrics,
+  | 'actualBoundingBoxLeft'
+  | 'actualBoundingBoxAscent'
+  | 'actualBoundingBoxDescent'
+  | 'fontBoundingBoxAscent'
+  | 'fontBoundingBoxDescent'
+>;
 let context: CanvasRenderingContext2D | null;
 const textWidths = new Map<string, number>();
+const inkMeasurements = new Map<string, TextInkMetrics>();
+let inkFontsReady: Promise<FontFaceSet> | undefined;
 const MAX_CACHED_WIDTHS = 1024;
+const MAX_CACHED_INK_MEASUREMENTS = 256;
 // WebKit's DOM glyph advances can round above canvas metrics at small cqw sizes.
 const TEXT_WIDTH_PADDING = 2;
 
@@ -22,7 +33,7 @@ export function observeToeiTextLayout(
   additionalTargets: readonly HTMLElement[] = [],
 ) {
   // Register cache invalidation before any observer responds to the new fonts.
-  document.fonts.addEventListener('loadingdone', clearTextWidths);
+  document.fonts.addEventListener('loadingdone', clearTextMeasurements);
   let lastWidth = 0;
   // Observe the containing width and any reference boxes that measurement does not resize.
   const observer = new ResizeObserver((entries) => {
@@ -44,18 +55,47 @@ export function observeToeiTextLayout(
   };
 }
 
-function clearTextWidths() {
+function clearTextMeasurements() {
   textWidths.clear();
+  inkMeasurements.clear();
+}
+
+function measureTextInk(canvas: CanvasRenderingContext2D, font: string, text: string) {
+  canvas.font = font;
+  const fonts = document.fonts;
+  const ready = fonts.ready;
+  // A new loading cycle can invalidate fallback metrics before loadingdone is delivered.
+  if (ready !== inkFontsReady) {
+    inkMeasurements.clear();
+    inkFontsReady = ready;
+  }
+  const key = `${canvas.font}\0${text}`;
+  const cached = fonts.status === 'loaded' ? inkMeasurements.get(key) : undefined;
+  if (cached) return cached;
+
+  const metrics = canvas.measureText(text);
+  const ink = {
+    actualBoundingBoxLeft: metrics.actualBoundingBoxLeft,
+    actualBoundingBoxAscent: metrics.actualBoundingBoxAscent,
+    actualBoundingBoxDescent: metrics.actualBoundingBoxDescent,
+    fontBoundingBoxAscent: metrics.fontBoundingBoxAscent,
+    fontBoundingBoxDescent: metrics.fontBoundingBoxDescent,
+  };
+  if (fonts.status === 'loaded' && fonts.ready === ready) {
+    if (inkMeasurements.size >= MAX_CACHED_INK_MEASUREMENTS) inkMeasurements.clear();
+    inkMeasurements.set(key, ink);
+  }
+  return ink;
 }
 
 /** Visible text edges within a single line box, excluding the font's blank margins. */
 export function toeiTextInk(element: HTMLElement, text?: string) {
   const style = getComputedStyle(element);
   const height = parseFloat(style.height);
-  context ??= document.createElement('canvas').getContext('2d');
-  if (!context) return { left: 0, top: 0, bottom: height };
-  context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  const metrics = context.measureText(text ?? element.textContent ?? '');
+  const canvas = (context ??= document.createElement('canvas').getContext('2d'));
+  if (!canvas) return { left: 0, top: 0, bottom: height };
+  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const metrics = measureTextInk(canvas, font, text ?? element.textContent ?? '');
   const baseline = (height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
   let ascent = metrics.actualBoundingBoxAscent;
   let descent = metrics.actualBoundingBoxDescent;
@@ -64,8 +104,8 @@ export function toeiTextInk(element: HTMLElement, text?: string) {
     ascent = 0;
     descent = 0;
     for (const run of readToeiTextLines(element)[0]) {
-      context.font = `${run.style} ${run.weight} ${run.size} ${run.family}`;
-      const ink = context.measureText(run.text);
+      const runFont = `${run.style} ${run.weight} ${run.size} ${run.family}`;
+      const ink = measureTextInk(canvas, runFont, run.text);
       ascent = Math.max(ascent, ink.actualBoundingBoxAscent);
       descent = Math.max(descent, ink.actualBoundingBoxDescent);
     }

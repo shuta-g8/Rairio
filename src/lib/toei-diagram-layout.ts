@@ -60,17 +60,23 @@ function fitTransferColumns(cells: HTMLElement[], unit: number) {
   for (const { transfers, columns } of fitted) transfers.style.gridTemplateColumns = columns;
 }
 
-function alignJapaneseTransferText(diagram: HTMLElement) {
+function fitJapaneseTransferText(diagram: HTMLElement) {
   const range = document.createRange();
-  const offsets = [...diagram.querySelectorAll<HTMLElement>('.toei-transfer-name-text')].map(
+  const measurements = [...diagram.querySelectorAll<HTMLElement>('.toei-transfer-name-text')].map(
     (text) => {
+      const available = text.parentElement!.clientWidth;
+      const natural = text.scrollWidth;
+      const scale = available > 0 && natural > 0 ? Math.min(1, available / natural) : undefined;
+      // The horizontal scale leaves the bottom edge used for alignment unchanged.
       range.selectNodeContents(text);
       const row = text.closest('li')!.getBoundingClientRect();
-      return { text, offset: row.bottom - range.getBoundingClientRect().bottom };
+      return { text, scale, offset: row.bottom - range.getBoundingClientRect().bottom };
     },
   );
-  for (const { text, offset } of offsets)
+  for (const { text, scale, offset } of measurements) {
+    if (scale !== undefined) text.style.setProperty('--toei-transfer-text-x', String(scale));
     text.style.setProperty('--toei-transfer-text-offset-y', `${offset}px`);
+  }
 }
 
 function fitBranches(cells: HTMLElement[], unit: number, english: boolean) {
@@ -104,10 +110,10 @@ function englishLineCenter(line: DOMRect, bottom: number) {
   return line.left + line.width / 2 + ROTATED_LABEL_SLOPE * (line.top + line.height / 2 - bottom);
 }
 
-function englishNameBand(range: Range, bottom: number) {
+function englishNameBand(lines: DOMRectList, bottom: number) {
   let left = Infinity;
   let right = -Infinity;
-  for (const line of range.getClientRects()) {
+  for (const line of lines) {
     const center = englishLineCenter(line, bottom);
     // For a -60° rotation: boxWidth = w/2 + h√3/2, boxHeight = w√3/2 + h/2.
     const height = Math.max(0, Math.sqrt(3) * line.width - line.height);
@@ -118,15 +124,15 @@ function englishNameBand(range: Range, bottom: number) {
   if (left !== Infinity) return { left, right };
 }
 
-function englishTransferLeft(item: Element, icon: DOMRect, bottom: number) {
-  const range = document.createRange();
+function englishTransferLeft(range: Range, item: Element, icon: DOMRect, bottom: number) {
   range.selectNodeContents(item.querySelector('.toei-transfer-name-text')!);
-  const band = englishNameBand(range, bottom);
+  const band = englishNameBand(range.getClientRects(), bottom);
   const halfWidth = band ? (band.right - band.left) / 2 : 0;
   return icon.left + icon.width / 2 + ROTATED_LABEL_SLOPE * (icon.top - bottom) - halfWidth;
 }
 
 function fitEnglishTransferRow(
+  range: Range,
   transfers: HTMLElement,
   cellRight: number,
   unit: number,
@@ -138,7 +144,7 @@ function fitEnglishTransferRow(
   const available = cellRight - 0.3 * unit - transfers.getBoundingClientRect().left;
   const free = Math.max(0, available - count * icon.width);
   const nameRight = nameEdge.x + ROTATED_LABEL_SLOPE * (nameEdge.y - icon.top);
-  const firstLeft = Math.min(icon.left, englishTransferLeft(first, icon, icon.top));
+  const firstLeft = Math.min(icon.left, englishTransferLeft(range, first, icon, icon.top));
   const clearance = Math.max(0.5, 0.08 * unit);
   const shift = Math.min(free, Math.max(0, nameRight + clearance - firstLeft));
   transfers.style.setProperty('--toei-english-transfer-shift', `${shift}px`);
@@ -183,6 +189,7 @@ function fitEnglishText(text: HTMLElement, property: string, availableWidth: () 
     if (scale === singleLine) {
       delete text.dataset.twoLines;
       text.style.removeProperty('--toei-english-wrap-width');
+      // Recompute the placement for the restored single line.
       availableWidth();
     }
   }
@@ -191,6 +198,8 @@ function fitEnglishText(text: HTMLElement, property: string, availableWidth: () 
 
 function fitEnglishLabels(root: HTMLElement, cells: HTMLElement[], unit: number) {
   const map = root.getBoundingClientRect();
+  const labelRange = document.createRange();
+  const transferRange = document.createRange();
   const labelCells = [
     ...cells,
     ...root.querySelectorAll<HTMLElement>('.toei-meguro-station, .toei-meguro-line'),
@@ -214,7 +223,7 @@ function fitEnglishLabels(root: HTMLElement, cells: HTMLElement[], unit: number)
       const node = stationName
         ? cell.querySelector('.toei-stop-code, .toei-stop-dash')?.getBoundingClientRect()
         : label.parentElement!.querySelector('.toei-transfer-symbol')!.getBoundingClientRect();
-      const range = node ? document.createRange() : undefined;
+      const range = node ? labelRange : undefined;
       range?.selectNodeContents(text);
       const bottom = stationName ? label.parentElement!.getBoundingClientRect().bottom : node!.top;
       const center = node ? node.left + node.width / 2 : 0;
@@ -222,18 +231,17 @@ function fitEnglishLabels(root: HTMLElement, cells: HTMLElement[], unit: number)
       const x = base.left + parseFloat(getComputedStyle(label).height) * ROTATED_LABEL_SIN;
       const y = base.bottom;
       const top = Math.max(map.top + 0.2 * unit, bounds.top + 0.15 * unit);
-      let shift = 0;
+      let placement: { shift: number; width: number } | undefined;
       fitEnglishText(text, property, () => {
-        label.style.removeProperty('--toei-english-label-width');
-        if (range) label.style.removeProperty('--toei-english-label-shift');
         const height = parseFloat(getComputedStyle(label).height);
         const left = bounds.left - (x - height * ROTATED_LABEL_SIN);
-        const firstLine = range?.getClientRects()[0];
-        const transferBand = !stationName && range ? englishNameBand(range, bottom) : undefined;
+        const lines = range?.getClientRects();
+        const firstLine = lines?.[0];
+        const transferBand = !stationName && lines ? englishNameBand(lines, bottom) : undefined;
         const axis = transferBand
           ? (transferBand.left + transferBand.right) / 2
           : firstLine && englishLineCenter(firstLine, bottom);
-        shift = axis === undefined ? Math.max(0, left) : center - axis;
+        const shift = axis === undefined ? Math.max(0, left) : center - axis;
         if (transferBand && text.hasAttribute('data-two-lines')) {
           // A wrapped route must leave room for the previous band and the next icon's single line.
           const previousRight = previousAnchor
@@ -242,7 +250,9 @@ function fitEnglishLabels(root: HTMLElement, cells: HTMLElement[], unit: number)
           const next = label.parentElement!.nextElementSibling;
           const nextIcon = next?.querySelector('.toei-transfer-symbol')?.getBoundingClientRect();
           const nextLeft =
-            next && nextIcon ? englishTransferLeft(next, nextIcon, bottom) : Infinity;
+            next && nextIcon
+              ? englishTransferLeft(transferRange, next, nextIcon, bottom)
+              : Infinity;
           const clearance = 0.02 * unit;
           if (
             transferBand.left + shift < previousRight + clearance ||
@@ -250,8 +260,6 @@ function fitEnglishLabels(root: HTMLElement, cells: HTMLElement[], unit: number)
           )
             return 0;
         }
-        // The horizontal offset does not change the width of this max-content label.
-        // Read its size before moving it so WebKit needn't lay it out again here.
         const width = Math.max(
           1,
           Math.min(
@@ -260,12 +268,16 @@ function fitEnglishLabels(root: HTMLElement, cells: HTMLElement[], unit: number)
             (y - top - height * ROTATED_LABEL_COS) / ROTATED_LABEL_SIN,
           ),
         );
-        label.style.setProperty('--toei-english-label-shift', `${shift}px`);
-        label.style.setProperty('--toei-english-label-width', `${width}px`);
+        placement = { shift, width };
         return width;
       });
-      previousAnchor = { x: x + shift, y };
-      const band = range && englishNameBand(range, bottom);
+      // Apply the placement once, after choosing between the natural and wrapped text.
+      if (placement) {
+        label.style.setProperty('--toei-english-label-shift', `${placement.shift}px`);
+        label.style.setProperty('--toei-english-label-width', `${placement.width}px`);
+      }
+      previousAnchor = { x: x + (placement?.shift ?? 0), y };
+      const band = range && englishNameBand(range.getClientRects(), bottom);
       if (band) previousAnchor = { x: band.right, y: bottom };
       if (stationName) {
         if (band && background) {
@@ -280,7 +292,8 @@ function fitEnglishLabels(root: HTMLElement, cells: HTMLElement[], unit: number)
           );
           previousAnchor = { x: band.right + padding, y: bottom };
         }
-        if (transfers) fitEnglishTransferRow(transfers, bounds.right, unit, previousAnchor);
+        if (transfers)
+          fitEnglishTransferRow(transferRange, transfers, bounds.right, unit, previousAnchor);
       }
     }
   }
@@ -433,8 +446,7 @@ function fitJapaneseStops(diagram: HTMLElement, cells: HTMLElement[], unit: numb
   }
   fitJapaneseNames(cells, unit);
   fitTransferColumns(cells, unit);
-  fitHorizontalText(diagram, '.toei-transfer-name-text', '--toei-transfer-text-x');
-  alignJapaneseTransferText(diagram);
+  fitJapaneseTransferText(diagram);
   fitBranches(cells, unit, false);
 }
 

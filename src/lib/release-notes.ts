@@ -1,5 +1,10 @@
 export const RELEASE_NOTES = [
   {
+    version: '1.7.2',
+    date: '2026-12-11',
+    changes: ['都営LCD風の発車標で、先発・次発の切り替え時の表示を改善しました。'],
+  },
+  {
     version: '1.7.1',
     date: '2026-12-09',
     changes: [

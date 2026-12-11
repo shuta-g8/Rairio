@@ -11,15 +11,7 @@ import { useToeiDiagramFit } from '../hooks/useToeiDiagramFit';
 import { englishDestination } from '../lib/destinations';
 import { isToeiRailway, ToeiSymbolArt, toeiLineIconCode } from './ToeiSymbolArt';
 
-export const ToeiStopDiagram = memo(function ToeiStopDiagram({
-  stations,
-  railwayId,
-  english,
-  continuation,
-  meguroLocalSection,
-  terminalVisible,
-  direction,
-}: {
+interface ToeiStopDiagramProps {
   stations: ToeiStop[];
   railwayId: string;
   english: boolean;
@@ -27,7 +19,53 @@ export const ToeiStopDiagram = memo(function ToeiStopDiagram({
   meguroLocalSection?: ToeiMeguroLocalSection;
   terminalVisible: boolean;
   direction: ToeiDiagramDirection;
-}) {
+}
+
+function sameStops(previous: readonly ToeiStop[], next: readonly ToeiStop[]) {
+  if (previous === next) return true;
+  return (
+    previous.length === next.length &&
+    previous.every((stop, index) => {
+      const other = next[index];
+      return (
+        stop.id === other.id &&
+        stop.name === other.name &&
+        stop.code === other.code &&
+        stop.kind === other.kind &&
+        stop.routeStart === other.routeStart
+      );
+    })
+  );
+}
+
+function sameDiagram(previous: ToeiStopDiagramProps, next: ToeiStopDiagramProps) {
+  const beforeSection = previous.meguroLocalSection;
+  const afterSection = next.meguroLocalSection;
+  // A different train can have exactly the same visible page of stops.
+  return (
+    previous.railwayId === next.railwayId &&
+    previous.english === next.english &&
+    previous.direction === next.direction &&
+    previous.terminalVisible === next.terminalVisible &&
+    previous.continuation === next.continuation &&
+    beforeSection?.destination === afterSection?.destination &&
+    beforeSection?.code === afterSection?.code &&
+    beforeSection?.intermediateStops === afterSection?.intermediateStops &&
+    sameStops(previous.stations, next.stations)
+  );
+}
+
+export const ToeiStopDiagram = memo(ToeiStopDiagramContent, sameDiagram);
+
+function ToeiStopDiagramContent({
+  stations,
+  railwayId,
+  english,
+  continuation,
+  meguroLocalSection,
+  terminalVisible,
+  direction,
+}: ToeiStopDiagramProps) {
   const stops = useMemo(() => toeiDiagramStops(stations, railwayId), [stations, railwayId]);
   const columns = stops.map(
     (station) => `${english ? toeiEnglishStopWeight(station.transfers.length) : station.weight}fr`,
@@ -144,7 +182,7 @@ export const ToeiStopDiagram = memo(function ToeiStopDiagram({
       </ol>
     </div>
   );
-});
+}
 
 function ToeiStopCode({ code, current }: { code: string; current?: boolean }) {
   const [symbol, number] = code.split('-');
